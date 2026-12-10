@@ -1,12 +1,7 @@
-use crate::{Error, Position, Result};
+use crate::holding::{Holding, narrow};
+use crate::trade::signed;
+use crate::{Error, Fill, FillReceipt, Position, Result};
 use std::collections::BTreeMap;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Holding {
-    position: Position,
-    mark: i64,
-    collateral: i64,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Snapshot {
@@ -43,7 +38,7 @@ impl Portfolio {
         let mut pnl = 0_i128;
         let mut collateral = 0_i128;
         for holding in self.holdings.values() {
-            pnl += i128::from(holding.position.pnl(holding.mark)?);
+            pnl += i128::from(holding.pnl()?);
             collateral += i128::from(holding.collateral);
         }
         let equity = i128::from(self.cash) + pnl;
@@ -55,6 +50,14 @@ impl Portfolio {
             free: narrow(equity - collateral)?,
             positions: self.holdings.len(),
         })
+    }
+
+    pub fn instrument_ids(&self) -> impl Iterator<Item = u32> + '_ {
+        self.holdings.keys().copied()
+    }
+
+    pub fn net_quantity(&self, instrument: u32) -> Result<i64> {
+        self.holdings.get(&instrument).map_or(Ok(0), Holding::net)
     }
 
     pub fn open(
@@ -73,11 +76,7 @@ impl Portfolio {
             }
             next.holdings.insert(
                 instrument,
-                Holding {
-                    position,
-                    mark: position.basis(),
-                    collateral,
-                },
+                Holding::new(position, position.basis(), collateral),
             );
             if next.snapshot()?.free < 0 {
                 return Err(Error::InsufficientCollateral);
@@ -86,10 +85,67 @@ impl Portfolio {
         })
     }
 
+    pub fn fill(&mut self, event: u64, fill: Fill) -> Result<FillReceipt> {
+        self.transact(event, |next| next.apply_fill(fill))
+    }
+
+    fn apply_fill(&mut self, fill: Fill) -> Result<FillReceipt> {
+        if fill.fee < 0 || fill.collateral < 0 {
+            return Err(Error::InvalidInput);
+        }
+        let incoming = Position::new(fill.contract, fill.side, fill.quantity, fill.price)?;
+        let before = self.net_quantity(fill.instrument)?;
+        let change = signed(fill.side, fill.quantity);
+        let reducing = before.signum() == -change.signum() && change.abs() <= before.abs();
+        let realized = self.update_holding(fill, incoming)?;
+        let remaining = self.net_quantity(fill.instrument)?;
+        self.cash = narrow(i128::from(self.cash) + i128::from(realized) - i128::from(fill.fee))?;
+        if !reducing && self.snapshot()?.free < 0 {
+            return Err(Error::InsufficientCollateral);
+        }
+        Ok(FillReceipt {
+            realized,
+            fee: fill.fee,
+            remaining,
+        })
+    }
+
+    fn update_holding(&mut self, fill: Fill, incoming: Position) -> Result<i64> {
+        let Some(holding) = self.holdings.get_mut(&fill.instrument) else {
+            self.holdings.insert(
+                fill.instrument,
+                Holding::new(incoming, fill.mark, fill.collateral),
+            );
+            return Ok(0);
+        };
+        let realized = holding.apply(incoming)?;
+        holding.mark = fill.mark;
+        holding.collateral = fill.collateral;
+        if holding.net()? == 0 {
+            if fill.collateral != 0 {
+                return Err(Error::InvalidInput);
+            }
+            self.holdings.remove(&fill.instrument);
+        }
+        Ok(realized)
+    }
+
     pub fn mark(&mut self, event: u64, instrument: u32, price: i64) -> Result<()> {
         self.transact(event, |next| {
-            let holding = next.holding_mut(instrument)?;
-            holding.mark = price;
+            next.holding_mut(instrument)?.mark = price;
+            Ok(())
+        })
+    }
+
+    /// The mark set must contain exactly the currently held instruments.
+    pub fn mark_all(&mut self, event: u64, marks: &BTreeMap<u32, i64>) -> Result<()> {
+        self.transact(event, |next| {
+            if marks.len() != next.holdings.len() {
+                return Err(Error::InvalidInput);
+            }
+            for (&instrument, &price) in marks {
+                next.holding_mut(instrument)?.mark = price;
+            }
             Ok(())
         })
     }
@@ -110,7 +166,7 @@ impl Portfolio {
             let snapshot = next.snapshot()?;
             next.cash = snapshot.equity;
             for holding in next.holdings.values_mut() {
-                holding.position.rebase(holding.mark);
+                holding.rebase();
             }
             Ok(snapshot.unrealized)
         })
@@ -120,7 +176,7 @@ impl Portfolio {
     pub fn close(&mut self, event: u64, instrument: u32) -> Result<i64> {
         self.transact(event, |next| {
             let holding = next.holdings.remove(&instrument).ok_or(Error::NoPosition)?;
-            let pnl = holding.position.pnl(holding.mark)?;
+            let pnl = holding.pnl()?;
             next.cash = next.cash.checked_add(pnl).ok_or(Error::Overflow)?;
             Ok(pnl)
         })
@@ -130,7 +186,6 @@ impl Portfolio {
         self.holdings.get_mut(&instrument).ok_or(Error::NoPosition)
     }
 
-    // Copy-on-write prototype: validate the entire projected account first.
     fn transact<T>(
         &mut self,
         event: u64,
@@ -146,8 +201,4 @@ impl Portfolio {
         *self = next;
         Ok(value)
     }
-}
-
-fn narrow(value: i128) -> Result<i64> {
-    i64::try_from(value).map_err(|_| Error::Overflow)
 }

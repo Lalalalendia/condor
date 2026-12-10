@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "condor-engine"
+version = "0.1.0"
+dependencies = [
+ "condor-ledger",
+ "condor-market",
+]
+
+[[package]]
 name = "condor-ledger"
 version = "0.1.0"
 dependencies = [

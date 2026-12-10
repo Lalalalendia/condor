@@ -55,6 +55,18 @@ impl Position {
         i64::try_from(value).map_err(|_| Error::Overflow)
     }
 
+    pub(crate) fn contract(self) -> Contract {
+        self.contract
+    }
+
+    pub(crate) fn side(self) -> Side {
+        self.side
+    }
+
+    pub(crate) fn quantity(self) -> u32 {
+        self.quantity
+    }
+
     pub(crate) fn basis(self) -> i64 {
         self.basis
     }
