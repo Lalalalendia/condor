@@ -131,7 +131,11 @@ impl Portfolio {
     }
 
     // Copy-on-write prototype: validate the entire projected account first.
-    fn transact<T>(&mut self, event: u64, update: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+    fn transact<T>(
+        &mut self,
+        event: u64,
+        update: impl FnOnce(&mut Self) -> Result<T>,
+    ) -> Result<T> {
         if event <= self.last_event {
             return Err(Error::StaleEvent);
         }
