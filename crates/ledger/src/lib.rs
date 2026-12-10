@@ -1,8 +1,10 @@
-//! Exact accounting for one linear futures contract.
+//! Exact accounting for linear futures contracts.
 mod account;
+mod portfolio;
 mod position;
 
 pub use account::Account;
+pub use portfolio::{Portfolio, Snapshot};
 pub use position::{Contract, Position, Side};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
