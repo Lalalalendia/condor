@@ -34,10 +34,8 @@ impl Instrument {
         let random = next_random(&mut self.rng);
         let width = 2 * u64::from(self.scenario.volatility) + 1;
         let noise = i128::from(random % width) - i128::from(self.scenario.volatility);
-        let price = i128::from(self.price)
-            + i128::from(self.scenario.drift)
-            + noise
-            + i128::from(shock);
+        let price =
+            i128::from(self.price) + i128::from(self.scenario.drift) + noise + i128::from(shock);
         let bounded = price.clamp(
             i128::from(self.scenario.floor),
             i128::from(self.scenario.ceiling),
