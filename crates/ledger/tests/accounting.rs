@@ -13,8 +13,7 @@ fn historical_rts_example() {
 #[test]
 fn clearing_and_close_never_double_count() {
     let mut a = Account::new(10_000_000).unwrap();
-    a.open(position(Side::Long, 1, 10800), 3_220_500)
-        .unwrap();
+    a.open(position(Side::Long, 1, 10800), 3_220_500).unwrap();
     assert_eq!(a.clear(1, 10750), Ok(-74150));
     assert_eq!(a.equity(10790), Ok(9_985_170));
     assert_eq!(a.close(2, 10790), Ok(59320));
