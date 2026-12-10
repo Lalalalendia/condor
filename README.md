@@ -1,7 +1,7 @@
 # CONDOR
 
-Educational derivatives market simulator. All balances and orders are virtual; there is no connection to real trading accounts.
+Educational derivatives simulator. Virtual money only; no real orders or broker credentials.
 
-## Goal
+M01: exact fixed-point futures accounting, clearing and collateral. M02: deterministic market clock and synthetic scenarios. M03: order execution and terminal. M04: margin stress and liquidation policies. M05: options pricing and Greeks. M06: strategy builder. M07: historical replay. M08: lessons. M09: analytics. M10: competitions.
 
-Build a reproducible futures and options simulator with market replay, synthetic scenarios, clearing, margin risk, and interactive lessons. The first milestone implements the accounting core; subsequent milestones add execution and user-facing simulation.
+Run `cargo test --workspace --locked`. See `AGENTS.md` and `docs/architecture.md`.
