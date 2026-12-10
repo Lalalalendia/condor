@@ -5,3 +5,5 @@ Educational derivatives simulator. Virtual money only; no real orders or broker 
 M01: exact fixed-point futures accounting, clearing and collateral. M02: deterministic market clock and synthetic scenarios. M03: order execution and terminal. M04: margin stress and liquidation policies. M05: options pricing and Greeks. M06: strategy builder. M07: historical replay. M08: lessons. M09: analytics. M10: competitions.
 
 Run `cargo test --workspace --locked`. See `AGENTS.md` and `docs/architecture.md`.
+
+M02 adds a shared multi-contract portfolio and reproducible, seeded synthetic market scenarios. See the architecture notes for limitations.

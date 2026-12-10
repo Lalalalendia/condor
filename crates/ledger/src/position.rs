@@ -55,6 +55,10 @@ impl Position {
         i64::try_from(value).map_err(|_| Error::Overflow)
     }
 
+    pub(crate) fn basis(self) -> i64 {
+        self.basis
+    }
+
     pub(crate) fn rebase(&mut self, mark: i64) {
         self.basis = mark;
     }

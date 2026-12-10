@@ -7,3 +7,6 @@ publish.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[dev-dependencies]
+condor-market = { path = "../market" }
