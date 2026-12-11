@@ -451,14 +451,23 @@ fn option_buy_debits_cash_and_expiry_pays_intrinsic_without_a_fee() {
     let premium = first["market"]["call"]["ask"].as_i64().unwrap();
     let fee = first["feePerTrade"].as_i64().unwrap();
 
-    assert_eq!(option_turn(&game, &first, "close", 422)["code"], "noPosition");
+    assert_eq!(
+        option_turn(&game, &first, "close", 422)["code"],
+        "noPosition"
+    );
     let opened = option_turn(&game, &first, "buyCall", 200);
     assert_eq!(opened["cash"], initial_cash - premium - fee);
     assert_eq!(opened["position"], "call");
     assert_eq!(opened["market"]["future"], first["market"]["future"]);
     assert!(opened["market"]["call"]["mark"].as_i64() > first["market"]["call"]["mark"].as_i64());
-    assert_eq!(option_turn(&game, &first, "buyCall", 409)["code"], "staleTurn");
-    assert_eq!(option_turn(&game, &opened, "buyPut", 422)["code"], "positionOpen");
+    assert_eq!(
+        option_turn(&game, &first, "buyCall", 409)["code"],
+        "staleTurn"
+    );
+    assert_eq!(
+        option_turn(&game, &opened, "buyPut", 422)["code"],
+        "positionOpen"
+    );
     let path = format!("/api/options/round/{}", opened["id"]);
     assert_eq!(game.json("GET", &path, None, 200), opened);
 
@@ -469,9 +478,12 @@ fn option_buy_debits_cash_and_expiry_pays_intrinsic_without_a_fee() {
     assert!(result["position"].is_null());
     assert!(result["market"]["call"]["greeks"].is_null());
     assert_eq!(result["market"]["call"]["timeValue"], 0);
-    assert_eq!(result["trades"][1], json!({
-        "step": 5, "contract": "call", "kind": "expired", "price": 700, "fee": 0
-    }));
+    assert_eq!(
+        result["trades"][1],
+        json!({
+            "step": 5, "contract": "call", "kind": "expired", "price": 700, "fee": 0
+        })
+    );
     assert_eq!(option_turn(&game, &result, "wait", 409)["code"], "finished");
 }
 
@@ -489,7 +501,13 @@ fn a_put_can_be_sold_at_bid_or_expire_worthless() {
     assert_eq!(closed["trades"][1]["kind"], "sold");
     assert_eq!(closed["trades"][1]["price"], bid);
     assert!(closed["position"].is_null());
-    assert_eq!(finish_option(&game, closed)["trades"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        finish_option(&game, closed)["trades"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
 
     let next = game.json("POST", "/api/options/round", Some(&empty), 201);
     let opened = option_turn(&game, &next, "buyPut", 200);

@@ -295,15 +295,18 @@ impl From<RoundError> for Failure {
     }
 }
 
-
 impl From<OptionError> for Failure {
     fn from(error: OptionError) -> Self {
         match error {
             OptionError::StaleTurn => RoundError::StaleTurn.into(),
             OptionError::Finished => RoundError::Finished.into(),
-            OptionError::PositionOpen => Self::new(422, "positionOpen", "Сначала закройте текущую позицию."),
+            OptionError::PositionOpen => {
+                Self::new(422, "positionOpen", "Сначала закройте текущую позицию.")
+            }
             OptionError::NoPosition => Self::new(422, "noPosition", "Нет позиции для закрытия."),
-            OptionError::InsufficientCash => Self::new(422, "cash", "Недостаточно денег на премию и комиссию."),
+            OptionError::InsufficientCash => {
+                Self::new(422, "cash", "Недостаточно денег на премию и комиссию.")
+            }
             OptionError::Overflow | OptionError::Pricing => Self::server(),
         }
     }

@@ -171,22 +171,37 @@ impl OptionRound {
         let contract = self.position.take().ok_or(Error::NoPosition)?;
         // At expiry the bid is the exact exercise payoff.
         let price = market.quote(contract).bid;
-        self.cash = self.cash
+        self.cash = self
+            .cash
             .checked_add(price)
             .and_then(|cash| cash.checked_sub(fee))
             .ok_or(Error::Overflow)?;
         self.record(contract, kind, price, fee)
     }
 
-    fn record(&mut self, contract: Contract, kind: TradeKind, price: i64, fee: i64) -> Result<(), Error> {
+    fn record(
+        &mut self,
+        contract: Contract,
+        kind: TradeKind,
+        price: i64,
+        fee: i64,
+    ) -> Result<(), Error> {
         self.fees = self.fees.checked_add(fee).ok_or(Error::Overflow)?;
         let step = self.step();
-        self.trades.push(Trade { step, contract, kind, price, fee });
+        self.trades.push(Trade {
+            step,
+            contract,
+            kind,
+            price,
+            fee,
+        });
         Ok(())
     }
 
     fn equity(&self, market: Frame) -> Result<i64, Error> {
-        let mark = self.position.map_or(0, |contract| market.quote(contract).mark);
+        let mark = self
+            .position
+            .map_or(0, |contract| market.quote(contract).mark);
         self.cash.checked_add(mark).ok_or(Error::Overflow)
     }
 

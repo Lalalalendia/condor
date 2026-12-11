@@ -48,7 +48,9 @@ pub(super) struct Frame {
 impl Frame {
     pub fn at(step: usize) -> Result<Self, Error> {
         let &(future, days, volatility_percent) = TAPE.get(step).ok_or(Error::Finished)?;
-        let model = PricingModel::Black76 { futures_price: future as f64 };
+        let model = PricingModel::Black76 {
+            futures_price: future as f64,
+        };
         let inputs = Inputs {
             years_to_expiry: f64::from(days) / 365.0,
             volatility: f64::from(volatility_percent) / 100.0,
@@ -134,10 +136,20 @@ mod tests {
             Contract::Put,
             93,
             0,
-            PricingModel::Black76 { futures_price: 93.0 },
-            Inputs { years_to_expiry: 0.0, volatility: 0.0, risk_free_rate: RATE },
-        ).unwrap();
-        assert_eq!((option.mark, option.intrinsic, option.time_value), (700, 700, 0));
+            PricingModel::Black76 {
+                futures_price: 93.0,
+            },
+            Inputs {
+                years_to_expiry: 0.0,
+                volatility: 0.0,
+                risk_free_rate: RATE,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            (option.mark, option.intrinsic, option.time_value),
+            (700, 700, 0)
+        );
         assert!(option.greeks.is_none());
     }
 

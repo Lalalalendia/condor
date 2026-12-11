@@ -104,7 +104,7 @@ Browser history stores final summaries in one local-storage entry per completed 
 
 GitHub CI builds Linux x64 and Windows x64 beta archives with embedded web assets and startup instructions. It extracts each archive and checks the executable from the extracted directory with no Rust tools in its PATH, then uploads it with a SHA-256 checksum.
 
-## M16 Options round
+## M17 Options round
 
 The options page uses a scripted futures price, annualized volatility and calendar days remaining. Black-76 values one European Call and Put at a strike of ₽100 and a continuously compounded rate of 5%. The screen shows premium, intrinsic and time value, plus delta, vega per volatility point and theta per day. Model prices are rounded to minor units once before quoting. Option buying and closing use a fixed ₽0.10 half-spread with a ₽0.30 fee. Account and settlement sums use checked integer minor-unit arithmetic.
 
