@@ -1,0 +1,11 @@
+# M17A Premium-style option account
+
+The existing Black-76 and Black-Scholes pricing and strategy APIs are theoretical. The new OptionAccount is a standalone cash-settled European option ledger. Every series has a positive integer strike and a positive minor-unit tick value that includes the contract multiplier. Premium, valuation mark and underlying settlement price are expressed in the same integer price-tick unit. Quantities are signed.
+
+Buying debits premium plus fees; selling credits premium less fees. The signed market value is added to cash to obtain equity, so received premium is not immediately counted as profit. Revaluation changes the asset or liability mark without moving cash. At final cash settlement, the account receives or pays only intrinsic payoff times signed quantity and tick value; it clears the position and releases the reserve. It never charges the entry premium twice. Negative cash is retained if an obligation exceeds assets.
+
+A scenario supplies a nonnegative reserve per short contract. It may change with revaluation. This is a conservative teaching abstraction with no claim to match any specific exchange or broker formula. Opening, increasing and reversing require both nonnegative cash after reserve and nonnegative equity after reserve. Reductions may proceed in deficit. There is no automatic short-option liquidation or margin-offset recognition yet. Long option values cannot fund new cash purchases. The short reserve is not a bound on potential loss.
+
+Each accepted mutation has a strictly increasing event sequence and a journal record. Invalid inputs, arithmetic overflow, insufficient funding, duplicate settlement and trading after expiry do not mutate account state. The caller registers series before the first event and supplies actual execution prices, mark updates and the final underlying settlement price. Expiry is explicit, not a calendar scheduler. The account has no real broker connection, no physical delivery, no persistent storage and no futures-style variation margin. It is not yet a unified futures/options account.
+
+M17B will connect pricing with explicit tick rounding, synthetic quotes, option series expiry scheduling and the browser trading board. Tests at that stage must verify cash/premium reconciliation and ensure the interface cannot bypass reserves or settle twice.

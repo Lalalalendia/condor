@@ -16,9 +16,12 @@
 use core::f64::consts::FRAC_1_SQRT_2;
 use core::fmt;
 
+mod account;
 mod greeks;
 mod strategy;
 
+pub use account::{AccountError, AccountEvent, AccountRecord, OptionAccount, OptionFill};
+pub use account::{OptionSettlement, OptionSnapshot, SeriesSpec};
 pub use greeks::Greeks;
 pub use strategy::{BreakEven, Leg, Strategy};
 
