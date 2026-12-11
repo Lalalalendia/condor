@@ -61,14 +61,40 @@ impl Simulator {
 
     /// Immediate virtual execution at the current mark, no liquidity model.
     pub fn trade(&mut self, id: u32, side: Side, quantity: u32) -> Result<FillReceipt> {
+        self.execute(id, side, quantity, None)
+    }
+
+    pub(crate) fn execute_at(
+        &mut self,
+        id: u32,
+        side: Side,
+        quantity: u32,
+        price: i64,
+    ) -> Result<FillReceipt> {
+        self.execute(id, side, quantity, Some(price))
+    }
+
+    fn execute(
+        &mut self,
+        id: u32,
+        side: Side,
+        quantity: u32,
+        execution: Option<i64>,
+    ) -> Result<FillReceipt> {
         let event = self.next_event()?;
-        let fill = self.make_fill(id, side, quantity)?;
+        let fill = self.make_fill(id, side, quantity, execution)?;
         let receipt = self.portfolio.fill(event, fill)?;
         self.record(event, Event::Trade { fill, receipt });
         Ok(receipt)
     }
 
-    fn make_fill(&self, id: u32, side: Side, quantity: u32) -> Result<Fill> {
+    fn make_fill(
+        &self,
+        id: u32,
+        side: Side,
+        quantity: u32,
+        execution: Option<i64>,
+    ) -> Result<Fill> {
         let spec = self.specs.get(&id).ok_or(Error::UnknownInstrument)?;
         if quantity == 0 {
             return Err(Error::InvalidInput);
@@ -79,14 +105,14 @@ impl Simulator {
             Side::Short => -i64::from(quantity),
         };
         let remaining = (current + change).abs();
-        let price = self.market.price(id)?;
+        let mark = self.market.price(id)?;
         Ok(Fill {
             instrument: id,
             contract: spec.contract,
             side,
             quantity,
-            price,
-            mark: price,
+            price: execution.unwrap_or(mark),
+            mark,
             fee: multiply(spec.fee_per_contract, i64::from(quantity))?,
             collateral: multiply(spec.margin_per_contract, remaining)?,
         })
