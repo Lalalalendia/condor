@@ -1,4 +1,4 @@
-use super::{Contract, Error};
+use super::{Contract, Error, Series};
 use condor_options::{Inputs, OptionKind, OptionSpec, PricingModel};
 use serde::Serialize;
 
@@ -111,9 +111,29 @@ impl Frame {
             future,
             days,
             volatility_percent,
-            call: quote(Contract::Call, future, days, model, inputs)?,
-            put: quote(Contract::Put, future, days, model, inputs)?,
+            call: quote(Contract::Call, STRIKE, future, days, model, inputs)?,
+            put: quote(Contract::Put, STRIKE, future, days, model, inputs)?,
         })
+    }
+
+    pub(super) fn quote_series(self, series: Series) -> Result<Quote, Error> {
+        if series.strike == STRIKE {
+            return Ok(self.quote(series.contract));
+        }
+        quote(
+            series.contract,
+            series.strike,
+            self.future,
+            self.days,
+            PricingModel::Black76 {
+                futures_price: self.future as f64,
+            },
+            Inputs {
+                years_to_expiry: f64::from(self.days) / 365.0,
+                volatility: f64::from(self.volatility_percent) / 100.0,
+                risk_free_rate: RATE,
+            },
+        )
     }
 
     pub fn quote(self, contract: Contract) -> Quote {
@@ -126,14 +146,15 @@ impl Frame {
 
 fn quote(
     contract: Contract,
+    strike: i64,
     future: i64,
     days: u32,
     model: PricingModel,
     inputs: Inputs,
 ) -> Result<Quote, Error> {
     let (kind, difference) = match contract {
-        Contract::Call => (OptionKind::Call, future.checked_sub(STRIKE)),
-        Contract::Put => (OptionKind::Put, STRIKE.checked_sub(future)),
+        Contract::Call => (OptionKind::Call, future.checked_sub(strike)),
+        Contract::Put => (OptionKind::Put, strike.checked_sub(future)),
     };
     let intrinsic = difference
         .ok_or(Error::Overflow)?
@@ -151,7 +172,7 @@ fn quote(
         });
     }
 
-    let spec = OptionSpec::new(kind, STRIKE as f64).map_err(|_| Error::Pricing)?;
+    let spec = OptionSpec::new(kind, strike as f64).map_err(|_| Error::Pricing)?;
     let value = spec.value(model, inputs).map_err(|_| Error::Pricing)?;
     let greeks = spec.greeks(model, inputs).map_err(|_| Error::Pricing)?;
     let mark = minor_units(value.premium)?;
@@ -208,6 +229,7 @@ mod tests {
     fn expired_put_has_exact_cash_payoff_and_no_greeks() {
         let option = quote(
             Contract::Put,
+            STRIKE,
             93,
             0,
             PricingModel::Black76 {

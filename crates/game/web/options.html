@@ -68,12 +68,13 @@
         </div>
         <dl class="trade-details">
           <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
-          <div><dt>Комиссия за сделку</dt><dd id="fee">—</dd></div>
+          <div><dt>Комиссия за контракт</dt><dd id="fee">—</dd></div>
           <div><dt>Стоимость позиции со знаком</dt><dd id="option-value">—</dd></div>
           <div><dt>ГО продавца</dt><dd id="option-collateral">—</dd></div>
           <div><dt>Свободные деньги после ГО</dt><dd id="option-free-cash">—</dd></div>
           <div><dt>Свободный капитал</dt><dd id="option-free-equity">—</dd></div>
         </dl>
+        <p class="option-quick-label">Быстрая сделка · страйк 100 ₽</p>
         <div class="trade-actions option-actions">
           <button class="button button-buy" type="button" data-option-action="buyCall" disabled>Купить Call</button>
           <button class="button button-buy" type="button" data-option-action="buyPut" disabled>Купить Put</button>
@@ -82,9 +83,27 @@
           <button class="button button-outline" type="button" data-option-action="close" disabled>Закрыть позицию</button>
           <button class="button button-step" type="button" data-option-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
         </div>
-        <p class="trade-note">Можно держать один контракт в лонге или шорте. ГО продавца — <span id="option-short-margin">—</span> по условиям сценария. Премия продавца не равна прибыли. Автоматической ликвидации в опционном режиме пока нет. На экспирации производится денежный расчёт.</p>
+        <p class="trade-note">Расширенная доска поддерживает до четырёх контрактов в сумме по всем сериям. ГО продавца — <span id="option-short-margin">—</span> по условиям сценария. Премия продавца не равна прибыли. Автоматической ликвидации в опционном режиме пока нет. На экспирации производится денежный расчёт.</p>
       </section>
     </div>
+
+    <section class="panel comparison option-series-panel" aria-labelledby="series-title">
+      <div class="section-heading"><h2 id="series-title">Опционная доска</h2><strong id="option-exposure">—</strong></div>
+      <p class="benchmark-note">Три страйка, общий опционный счёт. Каждый ордер расходует один ход; ноги стратегии исполняются последовательно, не одновременно. Позиции со знаком: плюс — лонг, минус — шорт.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Серия</th><th>Страйк</th><th>Bid</th><th>Ask</th><th>Оценка</th><th>Позиция</th><th>Δ</th><th>Γ</th><th>Vega / п.п.</th><th>Theta / день</th><th>Rho / п.п.</th></tr></thead>
+          <tbody id="series-rows"></tbody>
+        </table>
+      </div>
+      <div class="series-order">
+        <div><label for="option-series">Серия</label><select id="option-series" disabled></select></div>
+        <div><label for="option-quantity">Количество</label><select id="option-quantity" disabled><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+        <button type="button" class="button button-buy" data-series-action="buy" disabled>Купить выбранную</button>
+        <button type="button" class="button button-sell" data-series-action="sell" disabled>Продать выбранную</button>
+        <button type="button" class="button button-outline" data-series-action="closeSeries" disabled>Закрыть серию</button>
+      </div>
+    </section>
 
     <section id="option-outcome" class="panel outcome" aria-labelledby="outcome-title" aria-live="polite" hidden>
       <div class="outcome-heading">
@@ -103,7 +122,7 @@
     </dl>
 
     <section id="option-attribution" class="panel comparison" aria-labelledby="attribution-title" hidden>
-      <div class="section-heading"><h2 id="attribution-title">Почему изменилась премия</h2></div>
+      <div class="section-heading"><h2 id="attribution-title">Почему изменилась премия · страйк 100 ₽</h2></div>
       <p class="benchmark-note">Точная последовательная переоценка за последний ход: сначала цена фьючерса, затем срок, затем волатильность. Сумма факторов равна изменению оценки. Порядок влияет на разбиение; спред и комиссии не включены.</p>
       <div class="table-wrap">
         <table>
@@ -114,7 +133,7 @@
     </section>
 
     <section class="panel executions option-tape" aria-labelledby="tape-title">
-      <div class="section-heading"><h2 id="tape-title">История премий</h2></div>
+      <div class="section-heading"><h2 id="tape-title">История премий · страйк 100 ₽</h2></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th scope="col">Шаг</th><th scope="col">Фьючерс</th><th scope="col">Волатильность</th><th scope="col">Дней</th><th scope="col">Call</th><th scope="col">Put</th></tr></thead>
@@ -127,8 +146,8 @@
       <div class="section-heading"><h2 id="trades-title">Операции с опционами</h2></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th scope="col">Шаг</th><th scope="col">Опцион</th><th scope="col">Операция</th><th scope="col">Сумма</th><th scope="col">Комиссия</th></tr></thead>
-          <tbody id="option-trades"><tr><td class="empty" colspan="5">Пока нет операций.</td></tr></tbody>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Опцион</th><th scope="col">Операция</th><th scope="col">Количество</th><th scope="col">Цена за контракт</th><th scope="col">Денежный поток</th><th scope="col">Комиссия</th></tr></thead>
+          <tbody id="option-trades"><tr><td class="empty" colspan="7">Пока нет операций.</td></tr></tbody>
         </table>
       </div>
     </section>

@@ -311,6 +311,10 @@ impl From<OptionError> for Failure {
             OptionError::InsufficientCollateral => {
                 Self::new(422, "collateral", "Недостаточно денег или обеспечения.")
             }
+            OptionError::InvalidOrder => Self::new(400, "order", "Проверьте параметры сделки."),
+            OptionError::PositionLimit => {
+                Self::new(422, "positionLimit", "Общий лимит — четыре контракта.")
+            }
             OptionError::Overflow | OptionError::Pricing => Self::server(),
         }
     }

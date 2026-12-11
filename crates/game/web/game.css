@@ -251,3 +251,12 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 .risk-warning { color: #f3a094; }
 
 #option-attribution table { min-width: 470px; }
+
+.option-quick-label { margin-top: 12px; color: var(--muted); font-size: 12px; }
+.option-series-panel table { min-width: 760px; }
+.option-series-panel .section-heading { align-items: center; flex-wrap: wrap; gap: 8px; }
+.series-order { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .6fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; padding: 14px; }
+.series-order label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.series-order select { width: 100%; }
+.series-order .button { white-space: normal; }
+@media (max-width: 700px) { .series-order { grid-template-columns: repeat(2, minmax(0, 1fr)); } .series-order .button:last-child { grid-column: 1 / -1; } }
