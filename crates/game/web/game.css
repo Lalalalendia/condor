@@ -220,3 +220,11 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 
 .benchmarks table { min-width: 470px; }
 .benchmark-note { padding: 0 17px 13px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+
+.risk-panel { margin-top: 12px; }
+.risk-panel h3 { font-size: 13px; }
+.risk-panel .trade-details { margin-top: 6px; }
+.risk-panel dd { white-space: normal; }
+.risk-note, .risk-warning { margin-top: 8px; font-size: 12px; line-height: 1.5; }
+.risk-note { color: var(--muted); }
+.risk-warning { color: #f3a094; }

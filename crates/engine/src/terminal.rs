@@ -139,8 +139,9 @@ impl Terminal {
         &mut self,
         timestamp: u64,
         prices: &BTreeMap<u32, i64>,
+        margins: &BTreeMap<u32, i64>,
     ) -> Result<()> {
-        self.apply_tick(&BTreeMap::new(), |sim| {
+        self.apply_tick(margins, |sim| {
             sim.advance_historical(timestamp, prices)
         })
     }

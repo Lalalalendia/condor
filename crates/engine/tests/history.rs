@@ -122,3 +122,31 @@ fn replay_requires_a_fresh_terminal_with_matching_initial_prices() {
         Err(ReplayError::Engine(Error::AlreadyStarted))
     );
 }
+
+#[test]
+fn historical_margin_update_and_liquidation_share_one_atomic_frame() {
+    use condor_engine::{LiquidationMode, RiskEvent, RiskPolicy};
+    use std::collections::BTreeMap;
+
+    let mut terminal = terminal();
+    terminal
+        .configure_risk(RiskPolicy::new(7_500, LiquidationMode::Automatic).unwrap())
+        .unwrap();
+    let mut replay = Replay::new(history("1,1,100\n7,1,100"), terminal).unwrap();
+    replay.submit(1, Side::Long, OrderKind::Market, 2).unwrap();
+    let before = replay.clone();
+    assert_eq!(
+        replay.advance_with_margins(&BTreeMap::from([(1, 8_000), (99, 1)])),
+        Err(ReplayError::Engine(Error::UnknownInstrument))
+    );
+    assert_eq!(replay, before);
+    assert!(replay.advance_with_margins(&BTreeMap::from([(1, 8_000)])).unwrap());
+    assert_eq!(replay.frame().timestamp, 7);
+    let simulator = replay.terminal().simulator();
+    assert_eq!(simulator.net_quantity(1), Ok(0));
+    assert_eq!(simulator.snapshot().unwrap().equity, 9_956);
+    assert!(replay.terminal().risk_events().iter().any(|event| matches!(
+        event,
+        RiskEvent::LiquidationFill { quantity: 2, price: 99, .. }
+    )));
+}

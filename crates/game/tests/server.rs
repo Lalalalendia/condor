@@ -88,7 +88,7 @@ fn local_server_serves_assets_and_runs_independent_rounds() {
     }
 
     let missions = game.json("GET", "/api/missions", None, 200);
-    assert_eq!(missions.as_array().unwrap().len(), 5);
+    assert_eq!(missions.as_array().unwrap().len(), 6);
     assert!(missions[0].get("prices").is_none());
     let first = game.json(
         "POST",
@@ -424,4 +424,86 @@ fn same_seed_keeps_benchmarks_independent_of_player_actions() {
     assert_eq!(b[0]["pnl"], b[3]["pnl"]);
     assert_eq!(b[0]["maxDrawdown"], b[3]["maxDrawdown"]);
     assert_eq!(b[0]["costs"], b[3]["costs"]);
+}
+
+fn margin_round(game: &LocalGame, quantity: u32) -> Value {
+    let first = game.json(
+        "POST",
+        "/api/round",
+        Some(&json!({"mission": "margin"})),
+        201,
+    );
+    assert_eq!(first["risk"]["marginPerContract"], 12500);
+    assert_eq!(first["risk"]["forcedContracts"], 0);
+    let path = format!("/api/round/{}/turn", first["id"]);
+    let mut next = game.json(
+        "POST",
+        &path,
+        Some(&json!({"turn": 0, "action": "buy", "quantity": quantity})),
+        200,
+    );
+    for turn in 1..4 {
+        assert_eq!(next["risk"]["marginPerContract"], 12500);
+        next = game.json(
+            "POST",
+            &path,
+            Some(&json!({"turn": turn, "action": "wait"})),
+            200,
+        );
+    }
+    assert_eq!(next["turn"], 4);
+    assert_eq!(next["price"], 107);
+    assert_eq!(next["risk"]["marginPerContract"], 40000);
+    next
+}
+
+#[test]
+fn unchanged_price_margin_shock_liquidates_four_contracts() {
+    let game = LocalGame::start();
+    let result = margin_round(&game, 4);
+    assert_eq!(result["position"], 0);
+    assert_eq!(result["equity"], 101760);
+    assert_eq!(result["fees"], 240);
+    assert_eq!(result["risk"]["forcedContracts"], 4);
+    assert_eq!(result["risk"]["lastTrigger"]["equity"], 102280);
+    assert_eq!(result["risk"]["lastTrigger"]["maintenance"], 120000);
+    assert_eq!(result["trades"][1]["step"], 4);
+    assert_eq!(result["trades"][1]["price"], 106);
+    let path = format!("/api/round/{}", result["id"]);
+    assert_eq!(game.json("GET", &path, None, 200), result);
+    let finished = wait_to_end(&game, result);
+    assert_eq!(finished["risk"]["forcedContracts"], 4);
+    assert_eq!(finished["risk"]["marginPerContract"], 12500);
+    assert_eq!(finished["benchmarks"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn margin_deficit_is_not_automatic_liquidation() {
+    let game = LocalGame::start();
+    let result = margin_round(&game, 3);
+    assert_eq!(result["position"], 3);
+    assert_eq!(result["risk"]["status"], "deficit");
+    assert_eq!(result["risk"]["maintenance"], 90000);
+    assert_eq!(result["risk"]["free"], -18290);
+    assert_eq!(result["risk"]["forcedContracts"], 0);
+    let path = format!("/api/round/{}/turn", result["id"]);
+    let next = game.json(
+        "POST",
+        &path,
+        Some(&json!({"turn": 4, "action": "sell", "quantity": 1})),
+        200,
+    );
+    assert_eq!(next["position"], 2);
+    assert_eq!(next["risk"]["status"], "healthy");
+    assert_eq!(next["risk"]["forcedContracts"], 0);
+}
+
+#[test]
+fn two_contracts_retain_a_margin_reserve() {
+    let game = LocalGame::start();
+    let result = margin_round(&game, 2);
+    assert_eq!(result["position"], 2);
+    assert_eq!(result["risk"]["status"], "healthy");
+    assert_eq!(result["risk"]["free"], 21140);
+    assert_eq!(result["risk"]["forcedContracts"], 0);
 }
