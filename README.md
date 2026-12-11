@@ -19,3 +19,15 @@ M04B adds scheduled futures expiration, final cash settlement and explicit physi
 M05A adds European call and put valuations with Black–Scholes–Merton for spot and Black-76 for futures.
 
 M05B adds analytic delta, gamma, vega, theta and rho for both valuation models.
+
+M06 adds multi-leg option strategies with payoff, marked P&L, aggregated Greeks and break-even regions.
+
+M07 replays caller-supplied historical futures prices through the existing virtual terminal.
+
+M08 adds interactive lessons, an offline replay terminal and a strategy calculator.
+
+Run `cargo run --locked -p condor-lab -- learn` for the course. Use `replay` for the demo or `replay prices.csv` for a local CSV. For a bull call spread, run `cargo run --locked -p condor-lab -- strategy 115 call:100:7:1:10 call:110:3:-1:10`. Option legs are `kind:strike:premium:quantity:multiplier`; linear legs are `linear:entry:quantity:multiplier`. Negative quantities describe short legs.
+
+M09 adds equity and trade analytics to replay. Use `stats` for the summary and `fills` for execution CSV.
+
+M10 adds offline competitions. Run `cargo run --locked -p condor-lab -- contest prices.csv entrants.csv`. The order tape starts with `name,timestamp,instrument,side,quantity`, then one `buy` or `sell` market order per row. Use `name,,,hold,` to enter without trading. Order timestamps must occur in the history. The leaderboard ranks P&L first and lower drawdown second.

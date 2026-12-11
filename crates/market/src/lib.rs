@@ -117,6 +117,39 @@ impl Market {
         Ok(())
     }
 
+    /// Require one in-range price for every active instrument.
+    pub fn validate_marks(&self, marks: &BTreeMap<u32, i64>) -> Result<()> {
+        if self.instruments.is_empty() {
+            return Err(Error::EmptyMarket);
+        }
+        for (&id, &mark) in marks {
+            let instrument = self.instruments.get(&id).ok_or(Error::UnknownInstrument)?;
+            if instrument.frozen {
+                return Err(Error::FrozenInstrument);
+            }
+            if !(instrument.scenario.floor..=instrument.scenario.ceiling).contains(&mark) {
+                return Err(Error::InvalidInput);
+            }
+        }
+        if marks.len() != self.instruments.values().filter(|instrument| !instrument.frozen).count() {
+            return Err(Error::InvalidInput);
+        }
+        Ok(())
+    }
+
+    /// Set all active marks from a replay frame and advance exactly one virtual step.
+    pub fn advance_to(&mut self, marks: &BTreeMap<u32, i64>) -> Result<()> {
+        self.validate_marks(marks)?;
+        let step = self.step.checked_add(1).ok_or(Error::Overflow)?;
+        for (id, instrument) in &mut self.instruments {
+            if let Some(&mark) = marks.get(id) {
+                instrument.price = mark;
+            }
+        }
+        self.step = step;
+        Ok(())
+    }
+
     /// Advance active instruments together; shocks apply only to this step.
     pub fn advance(&mut self, shocks: &BTreeMap<u32, i64>) -> Result<()> {
         if self.instruments.is_empty() {

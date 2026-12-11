@@ -1,0 +1,15 @@
+[package]
+name = "condor-lab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+condor-engine = { path = "../engine" }
+condor-ledger = { path = "../ledger" }
+condor-market = { path = "../market" }
+condor-options = { path = "../options" }
+
+[lints.rust]
+unsafe_code = "forbid"

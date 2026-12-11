@@ -11,6 +11,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-lab"
+version = "0.1.0"
+dependencies = [
+ "condor-engine",
+ "condor-ledger",
+ "condor-market",
+ "condor-options",
+]
+
+[[package]]
 name = "condor-ledger"
 version = "0.1.0"
 dependencies = [

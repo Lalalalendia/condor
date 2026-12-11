@@ -12,6 +12,11 @@ pub enum Event {
         shocks: BTreeMap<u32, i64>,
         marks: BTreeMap<u32, i64>,
     },
+    HistoricalTick {
+        step: u64,
+        timestamp: u64,
+        prices: BTreeMap<u32, i64>,
+    },
     MarginChanged {
         instrument: u32,
         previous: i64,

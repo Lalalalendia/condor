@@ -120,25 +120,58 @@ impl Simulator {
     }
 
     pub fn advance(&mut self, shocks: &BTreeMap<u32, i64>) -> Result<()> {
-        let event = self.next_event()?;
         let mut market = self.market.clone();
         market.advance(shocks)?;
+        let step = market.step();
+        self.commit_tick(market, |marks| Event::Tick {
+            step,
+            shocks: shocks.clone(),
+            marks,
+        })
+    }
+
+    pub(crate) fn advance_historical(
+        &mut self,
+        timestamp: u64,
+        prices: &BTreeMap<u32, i64>,
+    ) -> Result<()> {
+        let mut market = self.market.clone();
+        market.advance_to(prices)?;
+        let step = market.step();
+        self.commit_tick(market, |_| Event::HistoricalTick {
+            step,
+            timestamp,
+            prices: prices.clone(),
+        })
+    }
+
+    pub(crate) fn check_initial_prices(&self, prices: &BTreeMap<u32, i64>) -> Result<()> {
+        if self.step() != 0 || !self.journal.is_empty() {
+            return Err(Error::AlreadyStarted);
+        }
+        self.market.validate_marks(prices)?;
+        for (&id, &price) in prices {
+            if self.price(id)? != price {
+                return Err(Error::InvalidInput);
+            }
+        }
+        Ok(())
+    }
+
+    fn commit_tick(
+        &mut self,
+        market: Market,
+        journal_event: impl FnOnce(BTreeMap<u32, i64>) -> Event,
+    ) -> Result<()> {
+        let event = self.next_event()?;
         let marks = self
             .portfolio
             .instrument_ids()
             .map(|id| Ok((id, market.price(id)?)))
             .collect::<Result<BTreeMap<_, _>>>()?;
         self.portfolio.mark_all(event, &marks)?;
-        let step = market.step();
         self.market = market;
-        self.record(
-            event,
-            Event::Tick {
-                step,
-                shocks: shocks.clone(),
-                marks,
-            },
-        );
+        self.record(event, journal_event(marks));
         Ok(())
     }
 
