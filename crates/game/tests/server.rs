@@ -88,7 +88,7 @@ fn local_server_serves_assets_and_runs_independent_rounds() {
     }
 
     let missions = game.json("GET", "/api/missions", None, 200);
-    assert_eq!(missions.as_array().unwrap().len(), 2);
+    assert_eq!(missions.as_array().unwrap().len(), 3);
     assert!(missions[0].get("prices").is_none());
     let first = game.json(
         "POST",
@@ -166,4 +166,34 @@ fn finished_round_explains_costs_and_the_exact_drawdown() {
         })
     );
     assert_eq!(game.json("GET", &path, None, 200), result);
+}
+
+#[test]
+fn seeded_round_can_be_repeated_without_exposing_its_code_during_play() {
+    let game = LocalGame::start();
+    let mut first = game.json("POST", "/api/round", Some(&json!({"mission": "variable"})), 201);
+    let steps = first["mission"]["turns"].as_u64().unwrap();
+    let path = format!("/api/round/{}/turn", first["id"]);
+    for turn in 0..steps {
+        assert!(first["replaySeed"].is_null());
+        assert_eq!(first["samples"].as_array().unwrap().len() as u64, turn + 1);
+        first = game.json("POST", &path, Some(&json!({"turn": turn, "action": "wait"})), 200);
+    }
+    let seed = first["replaySeed"].as_u64().unwrap();
+    let mut second = game.json("POST", "/api/round", Some(&json!({"mission": "variable", "seed": seed})), 201);
+    assert_ne!(first["id"], second["id"]);
+    let path = format!("/api/round/{}/turn", second["id"]);
+    for turn in 0..steps {
+        assert!(second["replaySeed"].is_null());
+        assert_eq!(second["samples"][turn as usize], first["samples"][turn as usize]);
+        second = game.json("POST", &path, Some(&json!({"turn": turn, "action": "wait"})), 200);
+    }
+    assert_eq!(first["replaySeed"], second["replaySeed"]);
+    assert_eq!(first["samples"], second["samples"]);
+    assert_eq!(first["debrief"], second["debrief"]);
+
+    let invalid = json!({"mission": "reversal", "seed": 0});
+    assert_eq!(game.json("POST", "/api/round", Some(&invalid), 400)["code"], "seed");
+    let overflow = json!({"mission": "variable", "seed": u64::from(u32::MAX) + 1});
+    assert_eq!(game.json("POST", "/api/round", Some(&overflow), 400)["code"], "body");
 }

@@ -83,3 +83,7 @@ Players can hold up to four contracts. Both scenarios use a virtual opening bala
 Each finished browser round exposes separate results for its profit target and drawdown limit. Its gross result equals final closed P&L plus execution costs and commissions. The execution cost sums each fill's signed difference from its reference mark, multiplied by tick value and quantity. These scenarios fill at best bid or ask, so the cost is the spread paid on each execution.
 
 The lab records the earliest peak and subsequent trough of the largest sampled decline. Portfolio equity is sampled after orders, frames and clearing, so both endpoints can occur within the same replay timestamp. The browser's equity chart plots frame-end values and overlays the actual peak and trough, including samples within a frame.
+
+## M13 Variable market
+
+The variable mission generates a 14-step futures history from a 32-bit round code. The generator uses the existing seeded market with three directional phases, bounded jitter and a pullback in each phase. It feeds an ordinary history to the terminal, so execution and scoring use the same path as the fixed missions. The HTTP server supplies a fresh code when omitted and returns it after the round ends. Starting with that code reproduces the prices and allows an independent set of decisions.

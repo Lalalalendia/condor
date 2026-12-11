@@ -71,10 +71,14 @@ function saveRound(id) {
 }
 
 function applyState(round) {
+  const newRound = state?.id !== round.id;
   state = round;
   saveRound(round.id);
   makeQuantityControls(round.positionLimit);
-  element("scenario").value = round.mission.id;
+  if (newRound) {
+    element("scenario").value = round.mission.id;
+    updateSeedField();
+  }
   render();
 }
 
@@ -93,9 +97,11 @@ async function handle(task) {
   }
 }
 
-async function start(mission) {
-  const round = await api("/api/round", { mission });
+async function start(mission, seed = null) {
+  const command = seed === null ? { mission } : { mission, seed };
+  const round = await api("/api/round", command);
   quantity = 1;
+  element("seed").value = "";
   applyState(round);
   const radio = element("quantity-options").querySelector("input");
   if (radio) radio.checked = true;
@@ -140,10 +146,30 @@ function makeQuantityControls(limit) {
   }
 }
 
+function updateSeedField() {
+  const id = element("scenario").value;
+  const mission = missionList.find((candidate) => candidate.id === id);
+  element("seed-field").hidden = !mission?.supportsReplay;
+  renderControls();
+}
+
+function selectedSeed() {
+  if (element("seed-field").hidden) return null;
+  const code = element("seed").value;
+  if (!code) return null;
+  const seed = Number(code);
+  if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295) {
+    throw new Error("Код повтора должен быть числом от 0 до 4 294 967 295.");
+  }
+  return seed;
+}
+
 function renderControls() {
   const ended = !state || state.outcome !== "inPlay";
   element("new-round").disabled = pending || missionList.length === 0;
   element("scenario").disabled = pending || missionList.length === 0;
+  element("seed").disabled = pending || element("seed-field").hidden;
+  element("replay-round").disabled = pending || !Number.isInteger(state?.replaySeed);
   element("quantity-controls").disabled = pending || ended;
   element("chart-price").disabled = !state;
   element("chart-equity").disabled = !state;
@@ -203,6 +229,9 @@ function renderOutcome() {
   const outcome = element("outcome");
   outcome.hidden = !debrief;
   outcome.classList.toggle("won", state.outcome === "won");
+  const canReplay = Number.isInteger(state.replaySeed);
+  element("replay-result").hidden = !canReplay;
+  if (canReplay) set("replay-code", String(state.replaySeed));
   if (!debrief) return;
 
   set("outcome-title", state.outcome === "won" ? "Цель выполнена" : "Цель не выполнена");
@@ -375,7 +404,13 @@ function drawSeries(ctx, prices, x, y, bottom) {
 
 element("start-round").addEventListener("submit", (event) => {
   event.preventDefault();
-  handle(() => start(element("scenario").value));
+  handle(() => start(element("scenario").value, selectedSeed()));
+});
+element("scenario").addEventListener("change", updateSeedField);
+element("replay-round").addEventListener("click", () => {
+  if (Number.isInteger(state?.replaySeed)) {
+    handle(() => start(state.mission.id, state.replaySeed));
+  }
 });
 for (const button of buttons) {
   button.addEventListener("click", () => handle(() => play(button.dataset.action)));

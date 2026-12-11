@@ -21,16 +21,19 @@ async function smoke() {
     await page.goto(url);
 
     const turnText = (turn) => page.getByText(`Шаг ${turn} из 14`, { exact: true });
+    const waitRound = async (from) => {
+      for (let turn = from; turn <= 14; turn += 1) {
+        await page.getByRole("button", { name: "Пропустить ход" }).click();
+        await turnText(turn).waitFor();
+      }
+    };
     await turnText(0).waitFor();
     assert(await page.locator("#outcome").isHidden());
     await page.locator("#quantity-options label").nth(1).click();
     await page.getByRole("button", { name: "Купить", exact: true }).click();
     await turnText(1).waitFor();
     assert.equal(await page.locator("#position").textContent(), "Лонг · 2");
-    for (let turn = 2; turn <= 14; turn += 1) {
-      await page.getByRole("button", { name: "Пропустить ход" }).click();
-      await turnText(turn).waitFor();
-    }
+    await waitRound(2);
 
     assert.equal(await page.locator("#profit-condition").textContent(), "Не выполнена");
     assert.equal(await page.locator("#drawdown-condition").textContent(), "Соблюдён");
@@ -56,8 +59,31 @@ async function smoke() {
     await page.getByRole("heading", { name: "Ложный пробой" }).waitFor();
     await turnText(0).waitFor();
     assert(await page.locator("#outcome").isHidden());
+    await page.locator("#scenario").selectOption("variable");
+    const seed = page.getByLabel("Код повтора");
+    await seed.fill("4294967296");
+    await page.getByRole("button", { name: "Новый раунд" }).click();
+    assert.match(await page.getByRole("alert").textContent(), /4 294 967 295/);
+    await seed.fill("0");
+    await page.getByRole("button", { name: "Новый раунд" }).click();
+    await page.getByRole("heading", { name: "Переменный рынок" }).waitFor();
+    await turnText(0).waitFor();
+    assert(await page.locator("#replay-result").isHidden());
+    await page.getByRole("button", { name: "Пропустить ход" }).click();
+    await turnText(1).waitFor();
+    const firstPrice = await page.locator("#price").textContent();
+    await waitRound(2);
+    assert.equal(await page.locator("#replay-code").textContent(), "0");
+    await page.getByRole("button", { name: "Повторить рынок" }).click();
+    await turnText(0).waitFor();
+    assert(await page.locator("#replay-result").isHidden());
+    await page.getByRole("button", { name: "Пропустить ход" }).click();
+    await turnText(1).waitFor();
+    assert.equal(await page.locator("#price").textContent(), firstPrice);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
     assert.deepEqual(errors, []);
-    console.log("Chrome passed the complete round, debrief, mobile layout and reload.");
+    console.log("Chrome passed the debrief, mobile layout, reload and repeatable market rounds.");
   } finally {
     await browser?.close();
     server.kill();
