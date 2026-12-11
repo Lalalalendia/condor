@@ -1,9 +1,15 @@
 //! A reproducible, virtual-only trading session.
+mod book;
 mod journal;
+mod orders;
 mod simulator;
+mod terminal;
 
+pub use book::{Book, BookConfig, Level};
 pub use journal::{Event, Record};
+pub use orders::{Order, OrderEvent, OrderKind, OrderStatus};
 pub use simulator::{InstrumentSpec, Simulator};
+pub use terminal::Terminal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
@@ -13,6 +19,8 @@ pub enum Error {
     AlreadyStarted,
     UnknownInstrument,
     Overflow,
+    UnknownOrder,
+    OrderNotWorking,
 }
 
 impl From<condor_ledger::Error> for Error {

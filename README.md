@@ -9,3 +9,5 @@ Run `cargo test --workspace --locked`. See `AGENTS.md` and `docs/architecture.md
 M02 adds a shared multi-contract portfolio and reproducible, seeded synthetic market scenarios. See the architecture notes for limitations.
 
 M03 adds FIFO trading, reductions/reversals, fees and a virtual session journal. Immediate execution at the synthetic mark is a deliberate first-stage model.
+
+M03B adds a synthetic order book, market/limit/stop-market orders, spread and partial executions. See the architecture notes for execution assumptions.
