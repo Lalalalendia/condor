@@ -1,11 +1,6 @@
 "use strict";
 
-const element = (id) => document.getElementById(id);
 const buttons = [...document.querySelectorAll("[data-action]")];
-const moneyFormat = new Intl.NumberFormat("ru-RU", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 const tickFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
 const tradePlural = new Intl.PluralRules("ru-RU");
 const tradeNames = { one: "сделка", few: "сделки", many: "сделок", other: "сделки" };
@@ -19,69 +14,22 @@ let pending = false;
 let missionList = [];
 let chartMetric = "price";
 
-function money(amount, signed = false) {
-  const sign = amount < 0 ? "−" : signed && amount > 0 ? "+" : "";
-  return `${sign}${moneyFormat.format(Math.abs(amount) / 100)} ₽`;
-}
-
 function mark(amount) {
   return tickFormat.format(amount);
-}
-
-function set(id, text, direction = 0) {
-  const node = element(id);
-  node.textContent = text;
-  node.classList.toggle("positive", direction > 0);
-  node.classList.toggle("negative", direction < 0);
-}
-
-function setError(message = "") {
-  const node = element("error");
-  node.textContent = message;
-  node.hidden = !message;
-}
-
-async function api(url, data) {
-  const response = await fetch(url, data === undefined ? undefined : {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    const error = new Error(result.message || "Не удалось выполнить команду.");
-    error.code = result.code;
-    throw error;
-  }
-  return result;
-}
-
-function readSavedRound() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(sessionKey));
-    if (Number.isInteger(saved) && saved > 0) return { id: saved, recordKey: null };
-    if (Number.isInteger(saved?.id) && saved.id > 0 && typeof saved.recordKey === "string") {
-      return saved;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function saveRound(round) {
-  try {
-    sessionStorage.setItem(sessionKey, JSON.stringify({ id: round.id, recordKey: round.recordKey }));
-  } catch {
-    // The round is still playable when browser storage is disabled.
-  }
 }
 
 function applyState(round) {
   const newRound = state?.id !== round.id;
   state = round;
-  saveRound(round);
-  if (roundHistory.save(round)) renderHistory();
+  saveRound(sessionKey, round);
+  if (round.debrief && roundHistory.save({
+    recordKey: round.recordKey,
+    market: round.mission.name,
+    day: round.dailyDay,
+    seed: round.replaySeed,
+    pnl: round.pnl,
+    drawdown: round.maxDrawdown,
+  })) renderHistory();
   makeQuantityControls(round.positionLimit);
   if (newRound) {
     element("scenario").value = round.mission.id;
@@ -613,7 +561,7 @@ handle(async () => {
   missionList = await api("/api/missions");
   const options = missionList.map((mission) => new Option(mission.name, mission.id));
   element("scenario").replaceChildren(...options);
-  const saved = readSavedRound();
+  const saved = readSavedRound(sessionKey);
   if (saved) {
     try {
       const restored = await api(`/api/round/${saved.id}`);

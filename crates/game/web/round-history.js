@@ -4,23 +4,16 @@ const roundHistory = (() => {
   const prefix = "condor-result-v1:";
   const unsaved = new Map();
 
-  function save(round) {
-    if (!round.debrief || !round.recordKey) return false;
-    const key = prefix + round.recordKey;
+  function save({ recordKey, market, day = null, seed = null, pnl, drawdown }) {
+    if (!recordKey) return false;
+    const key = prefix + recordKey;
     if (unsaved.has(key)) return false;
     try {
       if (localStorage.getItem(key) !== null) return false;
     } catch {
       // The completed round can still be displayed in this tab.
     }
-    const result = {
-      market: round.mission.name,
-      finishedAt: Date.now(),
-      day: round.dailyDay,
-      seed: round.replaySeed,
-      pnl: round.pnl,
-      drawdown: round.maxDrawdown,
-    };
+    const result = { market, finishedAt: Date.now(), day, seed, pnl, drawdown };
     try {
       localStorage.setItem(key, JSON.stringify(result));
     } catch {

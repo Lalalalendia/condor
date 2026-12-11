@@ -4,94 +4,139 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>CONDOR · Опционы</title>
+  <meta name="theme-color" content="#141611">
+  <title>CONDOR · Опционный раунд</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/game.css">
+  <script src="/local-game.js" defer></script>
+  <script src="/round-history.js" defer></script>
   <script src="/options.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
-      <div class="brand"><span>CONDOR</span></div>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>CONDOR</span>
+      </div>
       <span class="masthead-divider" aria-hidden="true"></span>
-      <span class="masthead-title">Опционы</span>
-      <span class="mode"><span aria-hidden="true"></span>Виртуальный рынок</span>
+      <span class="masthead-title">Опционный раунд</span>
+      <nav class="mode-nav" aria-label="Рынки">
+        <a href="/">Фьючерсы</a>
+        <a href="/options" aria-current="page">Опционы</a>
+      </nav>
     </div>
   </header>
+
   <main class="shell">
-    <section class="mission">
+    <section class="mission" aria-labelledby="mission-title">
       <div class="mission-heading">
-        <p class="eyebrow">Учебный режим</p>
-        <h1>Торговля опционами</h1>
-        <p id="mission-description">Европейские расчётные Call и Put на фьючерс CDR. Каждый ход раскрывает новую цену и сокращает срок до экспирации. Сделки по синтетическим Bid/Ask, премия уплачивается сразу.</p>
-        <p class="option-nav"><a href="/">Вернуться к фьючерсам</a></p>
+        <p class="eyebrow">Опционы на фьючерс</p>
+        <h1 id="mission-title">Волатильность и премия</h1>
+        <p id="mission-description">Открой позицию или пропусти ход и посмотри, как меняется премия до экспирации.</p>
       </div>
-      <button class="button button-outline" id="option-new" type="button" disabled>Новый опционный раунд</button>
+      <button type="button" class="button button-outline" id="new-option-round" disabled>Новый раунд</button>
     </section>
-    <p id="option-error" class="error" role="alert" hidden></p>
-    <dl class="scoreboard">
-      <div><dt>Капитал</dt><dd id="option-equity">—</dd></div>
-      <div><dt>P&amp;L</dt><dd id="option-pnl">—</dd></div>
-      <div><dt>Свободные деньги после ГО</dt><dd id="option-free-cash">—</dd></div>
-      <div><dt>Просадка</dt><dd id="option-drawdown">—</dd></div>
-    </dl>
+    <p id="error" class="error" role="alert" hidden></p>
+
     <div class="play-layout">
-      <section class="panel option-board" aria-labelledby="board-title">
-        <div class="section-heading"><h2 id="board-title">Опционная доска</h2><strong id="option-turn" aria-live="polite">—</strong></div>
-        <p class="benchmark-note">Фьючерс: <strong id="option-underlying">—</strong> п. · До экспирации: <strong id="option-days">—</strong> дн. · Волатильность: <strong id="option-vol">—</strong> · Ставка: <strong id="option-rate">—</strong></p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Тип</th><th>Страйк</th><th>Bid</th><th>Ask</th><th>Оценка</th><th>Внутр.</th><th>Врем.</th><th>Позиция</th></tr></thead>
-            <tbody id="option-board"></tbody>
-          </table>
+      <section class="panel option-board" aria-labelledby="option-market-title">
+        <div class="market-heading">
+          <div>
+            <h2 class="eyebrow" id="option-market-title">Фьючерс CDR</h2>
+            <div class="market-price"><strong id="future">—</strong></div>
+          </div>
+          <dl class="quotes">
+            <div><dt>Волатильность</dt><dd id="volatility">—</dd></div>
+            <div><dt>До экспирации</dt><dd id="expiry">—</dd></div>
+          </dl>
         </div>
-        <p class="benchmark-note">Премии в пунктах, 1 пункт = 1 ₽ за контракт. Оценка округляется до ближайшего целого пункта. «—» в Bid означает отсутствие исполнимой цены.</p>
+        <div class="option-quotes" id="option-quotes"></div>
+        <div class="market-footer">
+          <span class="change">Оценка по Black‑76</span>
+          <div class="timeline">
+            <progress id="timeline" value="0" max="1" aria-label="Ход раунда"></progress>
+            <strong id="turn-label" aria-live="polite">Шаг —</strong>
+          </div>
+        </div>
       </section>
-      <section class="panel trade" aria-labelledby="option-order-title">
-        <div class="trade-heading"><h2 id="option-order-title">Сделка</h2></div>
+
+      <section class="panel trade" aria-labelledby="trade-title">
+        <div class="trade-heading">
+          <h2 id="trade-title">Позиция</h2>
+          <strong id="position">—</strong>
+        </div>
         <dl class="trade-details">
-          <div><dt>Денежный остаток</dt><dd id="option-cash">—</dd></div>
-          <div><dt>Стоимость опционов (со знаком)</dt><dd id="option-value">—</dd></div>
-          <div><dt>ГО продавца</dt><dd id="option-margin">—</dd></div>
+          <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
+          <div><dt>Комиссия за сделку</dt><dd id="fee">—</dd></div>
+          <div><dt>Стоимость позиции со знаком</dt><dd id="option-value">—</dd></div>
+          <div><dt>ГО продавца</dt><dd id="option-collateral">—</dd></div>
+          <div><dt>Свободные деньги после ГО</dt><dd id="option-free-cash">—</dd></div>
           <div><dt>Свободный капитал</dt><dd id="option-free-equity">—</dd></div>
-          <div><dt>Комиссии</dt><dd id="option-fees">—</dd></div>
         </dl>
-        <div class="option-fields">
-          <label for="option-series">Контракт</label><select id="option-series" disabled></select>
-          <label for="option-quantity">Количество</label>
-          <select id="option-quantity" disabled><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <div class="trade-actions option-actions">
+          <button class="button button-buy" type="button" data-option-action="buyCall" disabled>Купить Call</button>
+          <button class="button button-buy" type="button" data-option-action="buyPut" disabled>Купить Put</button>
+          <button class="button button-sell" type="button" data-option-action="sellCall" disabled>Продать Call</button>
+          <button class="button button-sell" type="button" data-option-action="sellPut" disabled>Продать Put</button>
+          <button class="button button-outline" type="button" data-option-action="close" disabled>Закрыть позицию</button>
+          <button class="button button-step" type="button" data-option-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
         </div>
-        <div class="trade-actions">
-          <button type="button" class="button button-buy" data-option-action="buy" disabled>Купить</button>
-          <button type="button" class="button button-sell" data-option-action="sell" disabled>Продать</button>
-          <button type="button" class="button button-outline" data-option-action="close" disabled>Закрыть выбранный</button>
-          <button type="button" class="button button-step" data-option-action="wait" disabled>Пропустить ход</button>
-        </div>
-        <p class="trade-note">Сценарное ГО за короткий контракт — <span id="option-short-margin">—</span>. Комиссия — <span id="option-fee">—</span> за контракт. Общий лимит — четыре открытых контракта. Автоматической ликвидации в этом режиме пока нет.</p>
+        <p class="trade-note">Можно держать один контракт в лонге или шорте. ГО продавца — <span id="option-short-margin">—</span> по условиям сценария. Премия продавца не равна прибыли. Автоматической ликвидации в опционном режиме пока нет. На экспирации производится денежный расчёт.</p>
       </section>
     </div>
-    <section id="option-finished" class="panel comparison" aria-labelledby="settlement-title" hidden>
-      <div class="section-heading"><h2 id="settlement-title">Экспирация завершена</h2></div>
-      <p class="benchmark-note">Премии уже учтены в остатке. При экспирации перечисляется только внутренняя стоимость с учётом направления и количества.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Контракт</th><th>Позиция до расчёта</th><th>Выплата за контракт, п.</th><th>Денежный поток</th></tr></thead>
-        <tbody id="option-settlements"></tbody>
-      </table></div>
+
+    <section id="option-outcome" class="panel outcome" aria-labelledby="outcome-title" aria-live="polite" hidden>
+      <div class="outcome-heading">
+        <div>
+          <h2 id="outcome-title">Экспирация</h2>
+          <p id="outcome-detail"></p>
+        </div>
+      </div>
     </section>
-    <section class="panel comparison" aria-labelledby="option-trades-title">
-      <div class="section-heading"><h2 id="option-trades-title">Сделки</h2></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Шаг</th><th>Контракт</th><th>Количество со знаком</th><th>Цена, п.</th><th>Премия</th><th>Комиссия</th></tr></thead>
-        <tbody id="option-trades"></tbody>
-      </table></div>
+
+    <dl class="scoreboard" aria-label="Результаты раунда">
+      <div><dt>Капитал</dt><dd id="equity">—</dd><span>Деньги и стоимость опциона</span></div>
+      <div><dt>Результат</dt><dd id="pnl">—</dd></div>
+      <div><dt>Максимальная просадка</dt><dd id="drawdown">—</dd></div>
+      <div><dt>Комиссии</dt><dd id="fees">—</dd></div>
+    </dl>
+
+    <section id="option-attribution" class="panel comparison" aria-labelledby="attribution-title" hidden>
+      <div class="section-heading"><h2 id="attribution-title">Почему изменилась премия</h2></div>
+      <p class="benchmark-note">Точная последовательная переоценка за последний ход: сначала цена фьючерса, затем срок, затем волатильность. Сумма факторов равна изменению оценки. Порядок влияет на разбиение; спред и комиссии не включены.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Опцион</th><th scope="col">Цена</th><th scope="col">Время</th><th scope="col">Волатильность</th><th scope="col">Всего</th></tr></thead>
+          <tbody id="option-attribution-rows"></tbody>
+        </table>
+      </div>
     </section>
-    <section class="panel comparison" aria-labelledby="option-samples-title">
-      <div class="section-heading"><h2 id="option-samples-title">Наблюдавшийся рынок</h2></div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Шаг</th><th>Фьючерс, п.</th><th>Капитал</th></tr></thead>
-        <tbody id="option-samples"></tbody>
-      </table></div>
+
+    <section class="panel executions option-tape" aria-labelledby="tape-title">
+      <div class="section-heading"><h2 id="tape-title">История премий</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Фьючерс</th><th scope="col">Волатильность</th><th scope="col">Дней</th><th scope="col">Call</th><th scope="col">Put</th></tr></thead>
+          <tbody id="option-history"></tbody>
+        </table>
+      </div>
     </section>
+
+    <section class="panel executions" aria-labelledby="trades-title">
+      <div class="section-heading"><h2 id="trades-title">Операции с опционами</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Опцион</th><th scope="col">Операция</th><th scope="col">Сумма</th><th scope="col">Комиссия</th></tr></thead>
+          <tbody id="option-trades"><tr><td class="empty" colspan="5">Пока нет операций.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details class="rules">
+      <summary>Как читать греки</summary>
+      <p>Дельта оценивает изменение премии при движении фьючерса на 1 ₽. Гамма — изменение дельты при таком движении. Вега показывает эффект роста волатильности на 1 процентный пункт. Тета оценивает изменение премии за день, ро — при росте ставки на 1 процентный пункт. Это локальные чувствительности при прочих равных, не точное предсказание результата. Для короткой позиции знаки чувствительностей противоположны.</p>
+    </details>
   </main>
 </body>
 </html>

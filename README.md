@@ -50,4 +50,6 @@ Download the Linux x64 or Windows x64 archive from a successful GitHub Actions r
 
 M16 adds a margin-stress mission: a scenario raises collateral while the price is unchanged, with the existing automatic liquidation policy and visible margin reserve, minimum requirement and liquidation explanation.
 
-M17 adds premium-style European option accounting and a separate playable option round at `/options`. Six Call/Put series use Black-76, rounded tick quotes, upfront premium cash flows, short reserves and automatic cash settlement at the end of the round. See `docs/option-game.md`.
+M17 adds an option round at `/options`. Buy a Call or Put, observe the impact of volatility and time on Black-76 premiums, then close the position or let it settle at expiry.
+
+M18A consolidates the existing option game on `OptionAccount`, adds short Call/Put positions and seller collateral, exposes all five Greeks, and reconciles each observed premium change by price, time and volatility. See `docs/option-game.md`.

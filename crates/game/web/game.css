@@ -39,9 +39,12 @@ main { padding-top: 37px; padding-bottom: 40px; }
 .brand-mark i:nth-child(2) { height: 15px; }
 .brand-mark i:nth-child(3) { height: 21px; }
 .masthead-divider { width: 1px; height: 20px; background: var(--edge); }
-.masthead-title, .mode { color: var(--muted-strong); font-size: 13px; }
-.mode { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.mode > span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.masthead-title { color: var(--muted-strong); font-size: 13px; }
+.mode-nav { display: flex; margin-left: auto; gap: 5px; align-items: center; }
+.mode-nav a { color: var(--muted-strong); padding: 6px 9px; border: 1px solid transparent; border-radius: 5px; text-decoration: none; font-size: 12px; }
+.mode-nav a:hover { color: var(--ink); }
+.mode-nav a[aria-current="page"] { color: var(--accent); background: var(--accent-deep); border-color: #4a5a32; }
+.mode-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .mission { display: flex; justify-content: space-between; align-items: end; gap: 20px 34px; margin-bottom: 25px; }
 .eyebrow { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
@@ -177,6 +180,19 @@ th, td { padding: 9px 17px; border-top: 1px solid var(--edge); font-size: 12px; 
 th { color: var(--muted-strong); font-weight: 600; }
 td { font-family: var(--mono); }
 td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
+.option-board { padding: 21px 22px 15px; }
+.option-quotes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }
+.option-quote { background: var(--panel-deep); border: 1px solid var(--edge); border-radius: 6px; padding: 12px; }
+.option-quote h3 { font: 13px var(--mono); color: var(--muted-strong); }
+.option-premium { display: block; margin-block: 5px 9px; font: 24px var(--mono); letter-spacing: -.035em; }
+.option-quote dl { display: grid; gap: 5px; padding-top: 8px; border-top: 1px solid var(--edge); }
+.option-quote dl div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.option-quote dt { font-size: 11px; color: var(--muted); }
+.option-quote dd { font: 11px var(--mono); text-align: right; white-space: nowrap; }
+.option-actions { margin-top: 14px; }
+.option-tape { margin-bottom: 14px; }
+.option-tape table { min-width: 470px; }
+
 .history { margin-top: 14px; }
 .history summary { padding: 13px 17px; cursor: pointer; font-size: 14px; font-weight: 650; }
 .history summary span { color: var(--muted); font: 12px var(--mono); margin-left: 6px; }
@@ -203,6 +219,11 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
   .scenario-fields select { min-width: 0; flex: 1; }
   .play-layout { grid-template-columns: minmax(0, 1fr); }
   .market { min-height: 330px; padding: 15px 13px 12px; }
+  .option-board { padding: 15px 13px 12px; }
+  .option-quote { padding: 9px 8px; }
+  .option-premium { font-size: 20px; }
+  .option-board .quotes { gap: 10px; }
+  .option-board .quotes dt { font-size: 9px; }
   .chart-box, #chart { min-height: 190px; }
   .market-footer { flex-wrap: wrap; gap: 8px; }
   .debrief { grid-template-columns: 1fr; }
@@ -229,12 +250,4 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 .risk-note { color: var(--muted); }
 .risk-warning { color: #f3a094; }
 
-.option-nav { margin-top: 9px; font-size: 13px; }
-.option-nav a { color: var(--accent); }
-.option-board .benchmark-note { padding-top: 9px; }
-.option-board table { min-width: 580px; }
-.option-board .section-heading { align-items: center; flex-wrap: wrap; gap: 8px; }
-.option-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 14px; }
-.option-fields label { font-size: 12px; color: var(--muted); }
-.option-fields select { width: 100%; }
-.option-board ~ .trade .trade-actions .button { white-space: normal; }
+#option-attribution table { min-width: 470px; }
