@@ -18,6 +18,26 @@ pub struct Stats {
     pub max_drawdown: i128,
 }
 
+/// A sampled equity, with timestamp from the replay frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EquityPoint {
+    pub timestamp: u64,
+    pub equity: i64,
+}
+
+/// The earliest peak and subsequent trough of the largest sampled decline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Drawdown {
+    pub peak: EquityPoint,
+    pub trough: EquityPoint,
+}
+
+impl Drawdown {
+    pub fn amount(self) -> i128 {
+        i128::from(self.peak.equity) - i128::from(self.trough.equity)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TradeRow {
     pub event: u64,
@@ -32,8 +52,8 @@ pub struct Session {
     replay: Replay,
     start_time: u64,
     initial_equity: i64,
-    peak: i64,
-    max_drawdown: i128,
+    peak: EquityPoint,
+    worst_drawdown: Option<Drawdown>,
 }
 
 impl Session {
@@ -50,8 +70,11 @@ impl Session {
             replay,
             start_time,
             initial_equity: equity,
-            peak: equity,
-            max_drawdown: 0,
+            peak: EquityPoint {
+                timestamp: start_time,
+                equity,
+            },
+            worst_drawdown: None,
         })
     }
 
@@ -89,6 +112,10 @@ impl Session {
         Ok(amount)
     }
 
+    pub fn worst_drawdown(&self) -> Option<Drawdown> {
+        self.worst_drawdown
+    }
+
     pub fn stats(&self) -> Result<Stats, ReplayError> {
         let snapshot = self.snapshot()?;
         let mut stats = Stats {
@@ -103,7 +130,7 @@ impl Session {
             fees: 0,
             fills: 0,
             contracts: 0,
-            max_drawdown: self.max_drawdown,
+            max_drawdown: self.worst_drawdown.map_or(0, Drawdown::amount),
         };
         for record in self.replay.terminal().simulator().journal() {
             match record.event {
@@ -155,11 +182,20 @@ impl Session {
     }
 
     fn sample(&mut self) -> Result<(), ReplayError> {
-        let equity = self.snapshot()?.equity;
-        self.peak = self.peak.max(equity);
-        self.max_drawdown = self
-            .max_drawdown
-            .max(i128::from(self.peak) - i128::from(equity));
+        let point = EquityPoint {
+            timestamp: self.replay.frame().timestamp,
+            equity: self.snapshot()?.equity,
+        };
+        if point.equity > self.peak.equity {
+            self.peak = point;
+        }
+        let drawdown = Drawdown {
+            peak: self.peak,
+            trough: point,
+        };
+        if drawdown.amount() > self.worst_drawdown.map_or(0, Drawdown::amount) {
+            self.worst_drawdown = Some(drawdown);
+        }
         Ok(())
     }
 }

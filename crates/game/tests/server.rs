@@ -104,6 +104,7 @@ fn local_server_serves_assets_and_runs_independent_rounds() {
     );
     assert_ne!(first["id"], other["id"]);
     assert_eq!(first["samples"].as_array().unwrap().len(), 1);
+    assert!(first["debrief"].is_null());
     let turn = format!("/api/round/{}/turn", first["id"]);
     let command = json!({"turn": 0, "action": "buy", "quantity": 2});
     let next = game.json("POST", &turn, Some(&command), 200);
@@ -116,4 +117,53 @@ fn local_server_serves_assets_and_runs_independent_rounds() {
     );
     let other_url = format!("/api/round/{}", other["id"]);
     assert_eq!(game.json("GET", &other_url, None, 200), other);
+}
+
+#[test]
+fn finished_round_explains_costs_and_the_exact_drawdown() {
+    let game = LocalGame::start();
+    let first = game.json(
+        "POST",
+        "/api/round",
+        Some(&json!({"mission": "reversal"})),
+        201,
+    );
+    let path = format!("/api/round/{}", first["id"]);
+    let turn = format!("{path}/turn");
+    let mut result = game.json(
+        "POST",
+        &turn,
+        Some(&json!({
+            "turn": 0, "action": "buy", "quantity": 2
+        })),
+        200,
+    );
+    let turns = result["mission"]["turns"].as_u64().unwrap();
+    for step in 1..turns {
+        result = game.json(
+            "POST",
+            &turn,
+            Some(&json!({"turn": step, "action": "wait"})),
+            200,
+        );
+    }
+    assert_eq!(result["position"], 0);
+    assert_eq!(result["pnl"], 1680);
+    assert_eq!(
+        result["debrief"],
+        json!({
+            "profitReached": false,
+            "drawdownWithinLimit": true,
+            "pnlBeforeCosts": 2200,
+            "spreadCost": 400,
+            "fees": 120,
+            "worstDrawdown": {
+                "peakStep": 3,
+                "peakEquity": 101340,
+                "troughStep": 8,
+                "troughEquity": 98740
+            }
+        })
+    );
+    assert_eq!(game.json("GET", &path, None, 200), result);
 }

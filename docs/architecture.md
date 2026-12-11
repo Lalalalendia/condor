@@ -77,3 +77,9 @@ A competition replays the same history and initial settings for each named entra
 The `condor-game` binary serves its embedded assets and turn API on IPv4 loopback. Each new round has an independent in-memory session and reveals one scenario quote per accepted command. Buy and sell are market orders through the existing Terminal. Close reduces the position to zero. Wait advances the current position unchanged. The final tick is followed by a market close of any remaining position before the score is calculated. Browser refresh recovers the round while its server process is running.
 
 Players can hold up to four contracts. Both scenarios use a virtual opening balance of ₽1,000, a tick value of ₽1, a one-tick half-spread, ₽0.30 per filled contract and ₽125 collateral per contract. Winning requires meeting the profit target while remaining within the maximum-drawdown limit. Drawdown uses the equity measurements already provided by the lab. Prices and order accounting stay in the Rust engine. Repeated turn submissions are rejected using the current turn number, and failed turns preserve both the session and the visible history.
+
+## M12 Round debrief
+
+Each finished browser round exposes separate results for its profit target and drawdown limit. Its gross result equals final closed P&L plus execution costs and commissions. The execution cost sums each fill's signed difference from its reference mark, multiplied by tick value and quantity. These scenarios fill at best bid or ask, so the cost is the spread paid on each execution.
+
+The lab records the earliest peak and subsequent trough of the largest sampled decline. Portfolio equity is sampled after orders, frames and clearing, so both endpoints can occur within the same replay timestamp. The browser's equity chart plots frame-end values and overlays the actual peak and trough, including samples within a frame.

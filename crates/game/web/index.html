@@ -60,7 +60,10 @@
           <canvas id="chart" role="img" aria-label="График доступных котировок фьючерса"></canvas>
         </div>
         <div class="market-footer">
-          <div class="chart-legend"><span aria-hidden="true"></span>Котировка</div>
+          <div class="chart-toggle" role="group" aria-label="График">
+            <button type="button" class="chart-option" id="chart-price" aria-pressed="true" disabled>Котировка</button>
+            <button type="button" class="chart-option" id="chart-equity" aria-pressed="false" disabled>Капитал</button>
+          </div>
           <div class="timeline">
             <progress id="timeline" value="0" max="1" aria-label="Ход раунда"></progress>
             <strong id="turn-label" aria-live="polite">Шаг —</strong>
@@ -91,9 +94,33 @@
       </section>
     </div>
 
-    <section id="outcome" class="outcome" aria-labelledby="outcome-title" aria-live="polite" hidden>
-      <h2 id="outcome-title"></h2>
-      <p id="outcome-detail"></p>
+    <section id="outcome" class="panel outcome" aria-labelledby="outcome-title" hidden>
+      <div class="outcome-heading" aria-live="polite">
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-detail"></p>
+      </div>
+      <div class="debrief">
+        <section>
+          <h3>Условия победы</h3>
+          <dl>
+            <div><dt>Цель по прибыли</dt><dd id="profit-condition"></dd></div>
+            <div><dt>Лимит просадки</dt><dd id="drawdown-condition"></dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Из чего сложился результат</h3>
+          <dl>
+            <div><dt>До издержек</dt><dd id="gross-pnl"></dd></div>
+            <div><dt>Спред</dt><dd id="spread-cost"></dd></div>
+            <div><dt>Комиссии</dt><dd id="debrief-fees"></dd></div>
+          </dl>
+        </section>
+        <section>
+          <h3>Худший участок</h3>
+          <p id="drawdown-window"></p>
+          <button type="button" class="button button-outline" id="review-chart">Показать на графике</button>
+        </section>
+      </div>
     </section>
 
     <dl class="scoreboard" aria-label="Результаты раунда">

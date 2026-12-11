@@ -1,3 +1,4 @@
+use crate::debrief::Debrief;
 use crate::scenario::{
     CASH, FEE, INSTRUMENT, MARGIN, Mission, MissionInfo, POSITION_LIMIT, SPREAD,
 };
@@ -90,6 +91,7 @@ pub struct View<'a> {
     outcome: Outcome,
     samples: &'a [Sample],
     trades: Vec<Trade>,
+    debrief: Option<Debrief>,
 }
 
 #[derive(Clone)]
@@ -149,14 +151,14 @@ impl Round {
         let book = terminal.book(INSTRUMENT)?;
         let bid = book.bids().first().ok_or(RoundError::Engine)?.price;
         let ask = book.asks().first().ok_or(RoundError::Engine)?.price;
-        let outcome = if !self.finished() {
-            Outcome::InPlay
-        } else if stats.pnl >= i128::from(self.mission.target)
-            && stats.max_drawdown <= i128::from(self.mission.drawdown)
-        {
-            Outcome::Won
-        } else {
-            Outcome::Missed
+        let debrief = self
+            .finished()
+            .then(|| Debrief::build(&self.session, stats, self.mission))
+            .transpose()?;
+        let outcome = match &debrief {
+            None => Outcome::InPlay,
+            Some(debrief) if debrief.won() => Outcome::Won,
+            Some(_) => Outcome::Missed,
         };
         let trades = self
             .session
@@ -192,6 +194,7 @@ impl Round {
             outcome,
             samples: &self.samples,
             trades,
+            debrief,
         })
     }
 

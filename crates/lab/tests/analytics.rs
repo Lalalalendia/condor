@@ -27,6 +27,10 @@ fn fees_clearing_and_fill_pnl_reconcile_to_equity() {
     assert_eq!(stats.fills, 2);
     assert_eq!(stats.contracts, 3);
     assert_eq!(stats.max_drawdown, 1220);
+    let window = session.worst_drawdown().unwrap();
+    assert_eq!(window.amount(), stats.max_drawdown);
+    assert_eq!((window.peak.timestamp, window.peak.equity), (0, 100_000));
+    assert_eq!((window.trough.timestamp, window.trough.equity), (1, 98_780));
     assert_eq!(
         session
             .trades()
@@ -40,6 +44,7 @@ fn fees_clearing_and_fill_pnl_reconcile_to_equity() {
 fn failed_order_and_observations_do_not_mutate_statistics() {
     let mut session = session();
     let initial = session.stats().unwrap();
+    assert_eq!(session.worst_drawdown(), None);
     assert!(
         session
             .submit(99, Side::Long, OrderKind::Market, 1)

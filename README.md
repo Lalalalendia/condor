@@ -33,3 +33,5 @@ M09 adds equity and trade analytics to replay. Use `stats` for the summary and `
 M10 adds offline competitions. Run `cargo run --locked -p condor-lab -- contest prices.csv entrants.csv`. The order tape starts with `name,timestamp,instrument,side,quantity`, then one `buy` or `sell` market order per row. Use `name,,,hold,` to enter without trading. Order timestamps must occur in the history. The leaderboard ranks P&L first and lower drawdown second.
 
 M11 adds an offline browser game with two turn-based futures scenarios. Start it with `cargo run --locked -p condor-game` and open [127.0.0.1:8765](http://127.0.0.1:8765). Choose orders as each price is revealed, then compare your closed P&L and drawdown with the mission targets. Use `-- --port PORT` to choose another local port.
+
+M12 shows the profit and drawdown decisions, execution costs and worst drawdown after a browser round. Toggle the chart between quotes and equity, or jump to the drawdown from the review.
