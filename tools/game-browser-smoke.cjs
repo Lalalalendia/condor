@@ -94,7 +94,7 @@ async function smoke() {
     assert(await page.locator("#comparison").isHidden());
     await waitRound(2);
 
-    const costRow = page.getByRole("row", { name: /Издержки/ });
+    const costRow = page.locator("#comparison-metrics").getByRole("row", { name: /Издержки/ });
     assert.match(await costRow.textContent(), /5,20/);
     const costDelta = costRow.getByRole("cell").last();
     assert.match(await costDelta.textContent(), /\+5,20/);
