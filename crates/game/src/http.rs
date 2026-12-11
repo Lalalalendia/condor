@@ -15,8 +15,10 @@ pub fn serve(server: &Server, address: SocketAddr) {
     let mut app = App::default();
     for mut request in server.incoming_requests() {
         let reply = if request.headers().iter().any(|header| {
+            let value = header.value.as_str();
             header.field.equiv("Host")
-                && [ip_host.as_str(), local_host.as_str()].contains(&header.value.as_str())
+                && ([ip_host.as_str(), local_host.as_str()].contains(&value)
+                    || (address.port() == 80 && ["127.0.0.1", "localhost"].contains(&value)))
         }) {
             app.handle(&mut request)
         } else {
