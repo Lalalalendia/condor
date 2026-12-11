@@ -5,7 +5,7 @@ mod lessons;
 mod replay_ui;
 mod strategy_ui;
 
-pub use analytics::{Session, Stats, TradeRow};
+pub use analytics::{Drawdown, EquityPoint, Session, Stats, TradeRow};
 pub use contest::{ContestError, Entrant, ScheduledOrder, Standing, contest, entrants_from_csv};
 pub use lessons::learn;
 pub use replay_ui::replay;

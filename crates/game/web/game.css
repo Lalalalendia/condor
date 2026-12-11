@@ -27,7 +27,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
 }
 button:disabled, select:disabled { cursor: default; opacity: .46; }
 [hidden] { display: none !important; }
-h1, h2, p, dl, dd { margin: 0; }
+h1, h2, h3, p, dl, dd { margin: 0; }
 strong, dd { font-variant-numeric: tabular-nums; }
 .shell { width: min(1232px, calc(100% - 88px)); margin-inline: auto; }
 main { padding-top: 37px; padding-bottom: 40px; }
@@ -85,8 +85,9 @@ select {
 .chart-box { flex: 1; position: relative; min-height: 234px; margin-top: 15px; }
 #chart { display: block; width: 100%; height: 100%; min-height: 234px; position: absolute; inset: 0; }
 .market-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; border-top: 1px solid var(--edge); padding-top: 12px; margin-top: 12px; }
-.chart-legend { color: var(--muted); display: flex; gap: 7px; align-items: center; font-size: 12px; }
-.chart-legend span { width: 13px; height: 2px; background: var(--accent); }
+.chart-toggle { display: flex; padding: 2px; gap: 2px; background: var(--panel-deep); border: 1px solid var(--edge); border-radius: 6px; }
+.chart-option { padding: 5px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--muted-strong); font-size: 11px; cursor: pointer; }
+.chart-option[aria-pressed="true"] { border-color: #617443; background: #303d22; color: var(--accent); }
 .timeline { display: flex; gap: 10px; align-items: center; color: var(--muted-strong); font-size: 12px; }
 progress { width: 82px; height: 5px; border: 0; border-radius: 5px; background: var(--edge); color: var(--accent); accent-color: var(--accent); }
 progress::-webkit-progress-bar { background: var(--edge); border-radius: 5px; }
@@ -127,14 +128,25 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 5px
 .scoreboard span { color: var(--muted); font-size: 11px; }
 .positive { color: var(--accent) !important; }
 .negative { color: var(--down) !important; }
-.outcome, .error {
+.error {
   padding: 13px 15px; border-radius: 6px; background: #322321; color: #ffc0b8;
-  border: 1px solid #6a4540; line-height: 1.45; font-size: 14px;
+  border: 1px solid #6a4540; line-height: 1.45; font-size: 14px; margin-bottom: 14px;
 }
-.error { margin-bottom: 14px; }
-.outcome { margin-top: 14px; }
-.outcome.won { background: #242f19; border-color: #597341; color: #e2f5c2; }
-.outcome h2 { font-size: 17px; margin-bottom: 3px; }
+.outcome { margin-top: 14px; overflow: hidden; }
+.outcome-heading { padding: 13px 17px; background: #30231f; border-bottom: 1px solid #55403a; }
+.outcome.won .outcome-heading { background: #262f1a; border-bottom-color: #4a5e35; }
+.outcome h2 { font-size: 18px; margin-bottom: 4px; }
+.outcome-heading p { color: var(--muted-strong); font-size: 13px; }
+.debrief { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.debrief > section { padding: 14px 17px; border-right: 1px solid var(--edge); }
+.debrief > section:last-child { border-right: 0; }
+.debrief h3 { font-size: 13px; margin-bottom: 9px; }
+.debrief dl { display: grid; gap: 6px; font-size: 12px; }
+.debrief dl div { display: flex; justify-content: space-between; gap: 8px; }
+.debrief dt, .debrief p { color: var(--muted-strong); }
+.debrief p { font-size: 12px; line-height: 1.55; }
+.debrief dd { text-align: right; white-space: nowrap; }
+.debrief .button { margin-top: 9px; min-height: 32px; padding: 5px 9px; font-size: 11px; }
 
 .section-heading { padding: 13px 17px; display: flex; align-items: baseline; justify-content: space-between; }
 .section-heading span { color: var(--muted); font-size: 12px; }
@@ -164,6 +176,10 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
   .play-layout { grid-template-columns: minmax(0, 1fr); }
   .market { min-height: 330px; padding: 15px 13px 12px; }
   .chart-box, #chart { min-height: 190px; }
+  .market-footer { flex-wrap: wrap; gap: 8px; }
+  .debrief { grid-template-columns: 1fr; }
+  .debrief > section { border-right: 0; border-bottom: 1px solid var(--edge); }
+  .debrief > section:last-child { border-bottom: 0; }
   .trade { padding: 14px; }
   .scoreboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scoreboard > div { padding: 12px 10px; }

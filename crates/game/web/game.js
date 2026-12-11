@@ -14,6 +14,7 @@ let state = null;
 let quantity = 1;
 let pending = false;
 let missionList = [];
+let chartMetric = "price";
 
 function money(amount, signed = false) {
   const sign = amount < 0 ? "−" : signed && amount > 0 ? "+" : "";
@@ -144,6 +145,8 @@ function renderControls() {
   element("new-round").disabled = pending || missionList.length === 0;
   element("scenario").disabled = pending || missionList.length === 0;
   element("quantity-controls").disabled = pending || ended;
+  element("chart-price").disabled = !state;
+  element("chart-equity").disabled = !state;
   for (const button of buttons) {
     let disabled = pending || ended;
     if (!disabled) {
@@ -196,14 +199,31 @@ function render() {
 }
 
 function renderOutcome() {
+  const debrief = state.debrief;
   const outcome = element("outcome");
-  outcome.hidden = state.outcome === "inPlay";
+  outcome.hidden = !debrief;
   outcome.classList.toggle("won", state.outcome === "won");
-  if (outcome.hidden) return;
-  set("outcome-title", state.outcome === "won" ? "Цель выполнена" : "Цель пока не выполнена");
-  const profitTarget = state.pnl >= state.mission.target ? "цель по прибыли достигнута" : "до цели по прибыли не хватило";
-  const drawdownTarget = state.maxDrawdown <= state.mission.drawdown ? "просадка в лимите" : "лимит просадки превышен";
-  set("outcome-detail", `Итог ${money(state.pnl, true)}. ${profitTarget[0].toUpperCase()}${profitTarget.slice(1)}, ${drawdownTarget}. Позиция закрыта.`);
+  if (!debrief) return;
+
+  set("outcome-title", state.outcome === "won" ? "Цель выполнена" : "Цель не выполнена");
+  set("outcome-detail", `Итог ${money(state.pnl, true)}. Раунд завершён, позиция закрыта.`);
+  const profitStatus = debrief.profitReached ? "Выполнена" : "Не выполнена";
+  const drawdownStatus = debrief.drawdownWithinLimit ? "Соблюдён" : "Превышен";
+  set("profit-condition", profitStatus, debrief.profitReached ? 1 : -1);
+  set("drawdown-condition", drawdownStatus, debrief.drawdownWithinLimit ? 1 : -1);
+  set("gross-pnl", money(debrief.pnlBeforeCosts, true), debrief.pnlBeforeCosts);
+  set("spread-cost", money(-debrief.spreadCost, true), -debrief.spreadCost);
+  set("debrief-fees", money(-debrief.fees, true), -debrief.fees);
+
+  const decline = debrief.worstDrawdown;
+  element("review-chart").hidden = !decline;
+  if (decline) {
+    const { peakStep, peakEquity, troughStep, troughEquity } = decline;
+    const steps = peakStep === troughStep ? `Шаг ${peakStep}` : `Шаги ${peakStep}–${troughStep}`;
+    set("drawdown-window", `${steps}. Капитал снизился с ${money(peakEquity)} до ${money(troughEquity)}.`);
+  } else {
+    set("drawdown-window", "Капитал ни разу не опустился ниже предыдущего пика.");
+  }
 }
 
 function renderTrades() {
@@ -244,20 +264,50 @@ function drawChart() {
   const right = width - 36;
   const top = 14;
   const bottom = height - 23;
-  const prices = state.samples.map((sample) => sample.price);
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
+  const equityChart = chartMetric === "equity";
+  const values = state.samples.map((sample) => equityChart ? sample.equity / 100 : sample.price);
+  const decline = equityChart ? state.debrief?.worstDrawdown : null;
+  const extremes = decline ? [...values, decline.peakEquity / 100, decline.troughEquity / 100] : values;
+  const min = Math.min(...extremes);
+  const max = Math.max(...extremes);
   const stride = Math.max(2, Math.ceil((max - min + 4) / 5));
   const low = Math.floor((min - 2) / stride) * stride;
   const high = Math.ceil((max + 2) / stride) * stride;
   const x = (turn) => left + (right - left) * turn / state.mission.turns;
-  const y = (price) => bottom - (bottom - top) * (price - low) / (high - low);
+  const y = (value) => bottom - (bottom - top) * (value - low) / (high - low);
   const lastX = x(state.turn);
   ctx.fillStyle = "#191d14";
   ctx.fillRect(lastX, top, right - lastX, bottom - top);
+  if (decline) {
+    const begin = x(decline.peakStep);
+    const end = x(decline.troughStep);
+    ctx.fillStyle = "rgba(243, 160, 148, .10)";
+    ctx.fillRect(begin - 1, top, Math.max(2, end - begin + 2), bottom - top);
+  }
   drawGrid(ctx, { left, right, top, bottom, low, high, stride, x, y });
-  drawPriceLine(ctx, prices, x, y, bottom);
-  canvas.setAttribute("aria-label", `График фьючерса, шаг ${state.turn}. Цена ${state.price}, минимум ${min}, максимум ${max}.`);
+  drawSeries(ctx, values, x, y, bottom);
+  if (decline) drawDecline(ctx, decline, x, y);
+  const title = equityChart ? "Капитал, рубли" : "Котировка фьючерса";
+  canvas.setAttribute("aria-label", `${title}, шаг ${state.turn}. Минимум ${mark(min)}, максимум ${mark(max)}.`);
+}
+
+function drawDecline(ctx, decline, x, y) {
+  const peak = [x(decline.peakStep), y(decline.peakEquity / 100)];
+  const trough = [x(decline.troughStep), y(decline.troughEquity / 100)];
+  ctx.strokeStyle = "#f3a094";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(...peak);
+  ctx.lineTo(...trough);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const point of [peak, trough]) {
+    ctx.beginPath();
+    ctx.arc(...point, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#f3a094";
+    ctx.fill();
+  }
 }
 
 function drawGrid(ctx, grid) {
@@ -288,7 +338,7 @@ function drawGrid(ctx, grid) {
   }
 }
 
-function drawPriceLine(ctx, prices, x, y, bottom) {
+function drawSeries(ctx, prices, x, y, bottom) {
   const last = prices.length - 1;
   const top = y(Math.max(...prices));
   const trace = () => {
@@ -330,6 +380,21 @@ element("start-round").addEventListener("submit", (event) => {
 for (const button of buttons) {
   button.addEventListener("click", () => handle(() => play(button.dataset.action)));
 }
+function showChart(metric) {
+  chartMetric = metric;
+  element("chart-price").setAttribute("aria-pressed", String(metric === "price"));
+  element("chart-equity").setAttribute("aria-pressed", String(metric === "equity"));
+  drawChart();
+}
+
+element("chart-price").addEventListener("click", () => showChart("price"));
+element("chart-equity").addEventListener("click", () => showChart("equity"));
+element("review-chart").addEventListener("click", () => {
+  showChart("equity");
+  element("market-title").scrollIntoView({ block: "start" });
+  element("chart-equity").focus({ preventScroll: true });
+});
+
 new ResizeObserver(drawChart).observe(element("chart"));
 
 handle(async () => {

@@ -1,3 +1,4 @@
+mod debrief;
 mod http;
 mod round;
 mod scenario;
