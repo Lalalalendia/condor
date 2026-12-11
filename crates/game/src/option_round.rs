@@ -1,10 +1,13 @@
 mod market;
+mod orders;
+mod series;
 
 use crate::round::identity::record_key;
-use crate::scenario::{CASH, FEE};
-use condor_options::{AccountError, OptionAccount, OptionFill, OptionKind, SeriesSpec};
+use crate::scenario::{CASH, FEE, POSITION_LIMIT};
+use condor_options::{AccountError, OptionAccount, SeriesSpec};
 use market::{Frame, STRIKE, TURNS};
 use serde::{Deserialize, Serialize};
+use series::{BoardRow, Contract, SERIES, Series};
 
 const SHORT_MARGIN: i64 = 18_000;
 
@@ -17,6 +20,8 @@ pub enum Error {
     NoBid,
     InsufficientCash,
     InsufficientCollateral,
+    InvalidOrder,
+    PositionLimit,
     Pricing,
     Overflow,
 }
@@ -30,31 +35,6 @@ impl From<AccountError> for Error {
     }
 }
 
-#[derive(Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-enum Contract {
-    Call,
-    Put,
-}
-
-const CONTRACTS: [Contract; 2] = [Contract::Call, Contract::Put];
-
-impl Contract {
-    fn id(self) -> u32 {
-        match self {
-            Self::Call => 1,
-            Self::Put => 2,
-        }
-    }
-
-    fn kind(self) -> OptionKind {
-        match self {
-            Self::Call => OptionKind::Call,
-            Self::Put => OptionKind::Put,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {
@@ -62,6 +42,9 @@ pub enum Action {
     BuyPut,
     SellCall,
     SellPut,
+    Buy,
+    Sell,
+    CloseSeries,
     Close,
     Wait,
 }
@@ -71,6 +54,8 @@ pub enum Action {
 pub struct Turn {
     turn: usize,
     action: Action,
+    series: Option<u32>,
+    quantity: Option<u32>,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -80,17 +65,24 @@ enum TradeKind {
     Sold,
     Written,
     Covered,
+    ReversedLong,
+    ReversedShort,
     Expired,
     ExpiredShort,
 }
 
 #[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Trade {
     step: usize,
+    series: u32,
     contract: Contract,
+    strike: i64,
     kind: TradeKind,
+    quantity: i32,
     price: i64,
     fee: i64,
+    cash_delta: i64,
 }
 
 #[derive(Serialize)]
@@ -109,6 +101,9 @@ pub struct View<'a> {
     fee_per_trade: i64,
     position: Option<Contract>,
     quantity: i32,
+    position_count: usize,
+    gross_quantity: u32,
+    position_limit: u32,
     market_value: i64,
     collateral: i64,
     free_cash: i64,
@@ -116,6 +111,7 @@ pub struct View<'a> {
     short_margin: i64,
     finished: bool,
     market: Frame,
+    board: Vec<BoardRow>,
     attribution: Option<market::Attribution>,
     history: &'a [Frame],
     trades: &'a [Trade],
@@ -136,17 +132,16 @@ impl OptionRound {
     pub fn new(id: u32) -> Result<Self, Error> {
         let initial = Frame::at(0)?;
         let mut account = OptionAccount::new(CASH)?;
-        for contract in CONTRACTS {
-            // The game quotes premiums in kopecks, so a ledger tick is one kopeck.
+        for series in SERIES {
             account.register(
-                contract.id(),
+                series.id,
                 SeriesSpec {
-                    kind: contract.kind(),
-                    strike: STRIKE * 100,
+                    kind: series.contract.kind(),
+                    strike: series.strike * 100,
                     tick_value: 1,
                     short_margin: SHORT_MARGIN,
                 },
-                initial.quote(contract).mark,
+                initial.quote_series(series)?.mark,
             )?;
         }
         Ok(Self {
@@ -169,15 +164,7 @@ impl OptionRound {
             return Err(Error::Finished);
         }
         let mut next = self.clone();
-        let current = next.current();
-        match command.action {
-            Action::BuyCall => next.open(Contract::Call, 1, current)?,
-            Action::BuyPut => next.open(Contract::Put, 1, current)?,
-            Action::SellCall => next.open(Contract::Call, -1, current)?,
-            Action::SellPut => next.open(Contract::Put, -1, current)?,
-            Action::Close => next.close(current)?,
-            Action::Wait => {}
-        }
+        next.execute(command)?;
         next.observe()?;
         let frame = Frame::at(step + 1)?;
         next.history.push(frame);
@@ -190,7 +177,12 @@ impl OptionRound {
     pub fn view(&self) -> Result<View<'_>, Error> {
         let market = self.current();
         let snapshot = self.account.snapshot()?;
-        let position = self.position()?;
+        let positions = self.positions()?;
+        let single = if positions.len() == 1 {
+            positions.first().copied()
+        } else {
+            None
+        };
         let attribution = self
             .history
             .iter()
@@ -198,6 +190,7 @@ impl OptionRound {
             .nth(1)
             .map(|previous| market.change_from(*previous))
             .transpose()?;
+        let board = self.board(market)?;
         Ok(View {
             id: self.id,
             record_key: record_key(self.id),
@@ -210,8 +203,11 @@ impl OptionRound {
             fees: self.fees,
             max_drawdown: self.max_drawdown,
             fee_per_trade: FEE,
-            position: position.map(|(contract, _)| contract),
-            quantity: position.map_or(0, |(_, quantity)| quantity),
+            position: single.map(|(series, _)| series.contract),
+            quantity: single.map_or(0, |(_, quantity)| quantity),
+            position_count: positions.len(),
+            gross_quantity: self.gross_quantity()?,
+            position_limit: POSITION_LIMIT,
             market_value: snapshot.market_value,
             collateral: snapshot.collateral,
             free_cash: snapshot.free_cash,
@@ -219,92 +215,73 @@ impl OptionRound {
             short_margin: SHORT_MARGIN,
             finished: self.step() == TURNS,
             market,
+            board,
             attribution,
             history: &self.history,
             trades: &self.trades,
         })
     }
 
-    fn position(&self) -> Result<Option<(Contract, i32)>, Error> {
-        for contract in CONTRACTS {
-            let quantity = self.account.position(contract.id())?;
+    fn board(&self, market: Frame) -> Result<Vec<BoardRow>, Error> {
+        SERIES
+            .iter()
+            .map(|&series| {
+                Ok(BoardRow {
+                    id: series.id,
+                    contract: series.contract,
+                    strike: series.strike,
+                    quantity: self.account.position(series.id)?,
+                    quote: market.quote_series(series)?,
+                })
+            })
+            .collect()
+    }
+
+    fn positions(&self) -> Result<Vec<(Series, i32)>, Error> {
+        let mut positions = Vec::new();
+        for series in SERIES {
+            let quantity = self.account.position(series.id)?;
             if quantity != 0 {
-                return Ok(Some((contract, quantity)));
+                positions.push((series, quantity));
             }
         }
-        Ok(None)
+        Ok(positions)
     }
 
-    fn open(&mut self, contract: Contract, quantity: i32, market: Frame) -> Result<(), Error> {
-        if self.position()?.is_some() {
-            return Err(Error::PositionOpen);
-        }
-        let quote = market.quote(contract);
-        let (price, kind) = if quantity > 0 {
-            let debit = quote.ask.checked_add(FEE).ok_or(Error::Overflow)?;
-            if self.account.snapshot()?.cash < debit {
-                return Err(Error::InsufficientCash);
-            }
-            (quote.ask, TradeKind::Bought)
-        } else {
-            if quote.bid == 0 {
-                return Err(Error::NoBid);
-            }
-            (quote.bid, TradeKind::Written)
-        };
-        self.fill(contract, quantity, price, kind)
-    }
-
-    fn close(&mut self, market: Frame) -> Result<(), Error> {
-        let (contract, quantity) = self.position()?.ok_or(Error::NoPosition)?;
-        let quote = market.quote(contract);
-        let (price, kind) = if quantity > 0 {
-            (quote.bid, TradeKind::Sold)
-        } else {
-            (quote.ask, TradeKind::Covered)
-        };
-        self.fill(contract, -quantity, price, kind)
-    }
-
-    fn fill(
-        &mut self,
-        contract: Contract,
-        quantity: i32,
-        price: i64,
-        kind: TradeKind,
-    ) -> Result<(), Error> {
-        let event = self.event()?;
-        self.account.trade(
-            event,
-            OptionFill {
-                series: contract.id(),
-                quantity,
-                price,
-                fee: FEE,
-            },
-        )?;
-        self.record(contract, kind, price, FEE)
+    fn gross_quantity(&self) -> Result<u32, Error> {
+        self.positions()?.iter().try_fold(0_u32, |total, (_, quantity)| {
+            total.checked_add(quantity.unsigned_abs()).ok_or(Error::Overflow)
+        })
     }
 
     fn advance(&mut self, frame: Frame) -> Result<(), Error> {
-        for contract in CONTRACTS {
+        for series in SERIES {
             let event = self.event()?;
             if frame.days == 0 {
                 let settlement =
                     self.account
-                        .settle(event, contract.id(), frame.settlement_price()?)?;
-                let kind = match settlement.quantity {
-                    1 => TradeKind::Expired,
-                    -1 => TradeKind::ExpiredShort,
-                    0 => continue,
-                    _ => return Err(Error::Overflow),
+                        .settle(event, series.id, frame.settlement_price()?)?;
+                let kind = match settlement.quantity.cmp(&0) {
+                    std::cmp::Ordering::Greater => TradeKind::Expired,
+                    std::cmp::Ordering::Less => TradeKind::ExpiredShort,
+                    std::cmp::Ordering::Equal => continue,
                 };
-                self.record(contract, kind, settlement.payoff_ticks, 0)?;
+                self.record(Trade {
+                    step: self.step(),
+                    series: series.id,
+                    contract: series.contract,
+                    strike: series.strike,
+                    kind,
+                    quantity: settlement.quantity,
+                    price: settlement.payoff_ticks,
+                    fee: 0,
+                    cash_delta: settlement.cash_delta,
+                })?;
             } else {
                 self.account.revalue(
                     event,
-                    contract.id(),
-                    frame.quote(contract).mark,
+                    series.id,
+                    frame.quote_series(series)?.mark,
                     SHORT_MARGIN,
                 )?;
             }
@@ -321,21 +298,9 @@ impl OptionRound {
             .ok_or(Error::Overflow)
     }
 
-    fn record(
-        &mut self,
-        contract: Contract,
-        kind: TradeKind,
-        price: i64,
-        fee: i64,
-    ) -> Result<(), Error> {
-        self.fees = self.fees.checked_add(fee).ok_or(Error::Overflow)?;
-        self.trades.push(Trade {
-            step: self.step(),
-            contract,
-            kind,
-            price,
-            fee,
-        });
+    fn record(&mut self, trade: Trade) -> Result<(), Error> {
+        self.fees = self.fees.checked_add(trade.fee).ok_or(Error::Overflow)?;
+        self.trades.push(trade);
         Ok(())
     }
 

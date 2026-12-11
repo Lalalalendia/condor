@@ -563,7 +563,8 @@ fn option_buy_debits_cash_and_expiry_pays_intrinsic_without_a_fee() {
     assert_eq!(
         result["trades"][1],
         json!({
-            "step": 5, "contract": "call", "kind": "expired", "price": 700, "fee": 0
+            "step": 5, "series": 1, "contract": "call", "strike": 100,
+            "kind": "expired", "quantity": 1, "price": 700, "fee": 0, "cashDelta": 700
         })
     );
     assert_eq!(option_turn(&game, &result, "wait", 409)["code"], "finished");
@@ -691,5 +692,123 @@ fn premium_attribution_reconciles_every_observed_frame() {
             }
         }
         previous = next;
+    }
+}
+
+fn series_turn(game: &LocalGame, round: &Value, action: &str, series: u32, quantity: Option<u32>, status: u16) -> Value {
+    let path = format!("/api/options/round/{}/turn", round["id"]);
+    let mut command = json!({"turn": round["turn"], "action": action, "series": series});
+    if let Some(quantity) = quantity {
+        command["quantity"] = json!(quantity);
+    }
+    game.json("POST", &path, Some(&command), status)
+}
+
+fn series_row(round: &Value, id: u32) -> &Value {
+    round["board"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == id)
+        .unwrap()
+}
+
+#[test]
+fn option_board_has_six_distinct_series_and_exact_expiry_quotes() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    assert_eq!(first["board"].as_array().unwrap().len(), 6);
+    for id in 1..=6 {
+        assert_eq!(series_row(&first, id)["quantity"], 0);
+        assert!(series_row(&first, id)["greeks"].is_object());
+    }
+    assert_eq!(series_row(&first, 1)["mark"], first["market"]["call"]["mark"]);
+    assert_eq!(series_row(&first, 2)["mark"], first["market"]["put"]["mark"]);
+    let result = finish_option(&game, first);
+    for (id, payoff) in [(1, 700), (2, 0), (3, 1200), (4, 0), (5, 200), (6, 0)] {
+        let row = series_row(&result, id);
+        assert_eq!(row["mark"], payoff);
+        assert_eq!(row["intrinsic"], payoff);
+        assert!(row["greeks"].is_null());
+    }
+}
+
+#[test]
+fn multi_series_cash_and_expiry_reconcile_with_the_ledger() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let cash = first["cash"].as_i64().unwrap();
+    let fee = first["feePerTrade"].as_i64().unwrap();
+    let ask = series_row(&first, 3)["ask"].as_i64().unwrap();
+    let long = series_turn(&game, &first, "buy", 3, Some(2), 200);
+    let bid = series_row(&long, 5)["bid"].as_i64().unwrap();
+    assert!(bid > 0);
+    let spread = series_turn(&game, &long, "sell", 5, Some(2), 200);
+    assert_eq!(spread["grossQuantity"], 4);
+    assert_eq!(spread["positionCount"], 2);
+    assert_eq!(series_row(&spread, 3)["quantity"], 2);
+    assert_eq!(series_row(&spread, 5)["quantity"], -2);
+    assert_eq!(spread["cash"], cash - 2 * ask + 2 * bid - 4 * fee);
+    assert_eq!(spread["collateral"], 36_000);
+    let expected_value = 2 * series_row(&spread, 3)["mark"].as_i64().unwrap()
+        - 2 * series_row(&spread, 5)["mark"].as_i64().unwrap();
+    assert_eq!(spread["marketValue"], expected_value);
+    assert_eq!(spread["equity"], spread["cash"].as_i64().unwrap() + expected_value);
+    let path = format!("/api/options/round/{}", spread["id"]);
+    assert_eq!(
+        series_turn(&game, &spread, "buy", 2, Some(1), 422)["code"],
+        "positionLimit"
+    );
+    assert_eq!(game.json("GET", &path, None, 200), spread);
+    let result = finish_option(&game, spread);
+    assert_eq!(result["grossQuantity"], 0);
+    assert_eq!(result["collateral"], 0);
+    assert_eq!(result["cash"], cash - 2 * ask + 2 * bid - 4 * fee + 2000);
+    assert_eq!(result["trades"][2]["cashDelta"], 2400);
+    assert_eq!(result["trades"][3]["cashDelta"], -400);
+    assert_eq!(result["fees"], 4 * fee);
+}
+
+#[test]
+fn series_partial_close_reversal_and_close_preserve_cash_flows() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let long = series_turn(&game, &first, "buy", 1, Some(3), 200);
+    let reduced = series_turn(&game, &long, "sell", 1, Some(1), 200);
+    assert_eq!(series_row(&reduced, 1)["quantity"], 2);
+    assert_eq!(reduced["trades"][1]["kind"], "sold");
+    let reversed = series_turn(&game, &reduced, "sell", 1, Some(3), 200);
+    assert_eq!(series_row(&reversed, 1)["quantity"], -1);
+    assert_eq!(reversed["collateral"], 18_000);
+    assert_eq!(reversed["trades"][2]["kind"], "reversedShort");
+    let closed = series_turn(&game, &reversed, "closeSeries", 1, None, 200);
+    assert_eq!(closed["grossQuantity"], 0);
+    assert_eq!(closed["collateral"], 0);
+    assert_eq!(closed["fees"], 240);
+    let flow: i64 = closed["trades"].as_array().unwrap().iter().map(|trade| {
+        trade["cashDelta"].as_i64().unwrap() - trade["fee"].as_i64().unwrap()
+    }).sum();
+    assert_eq!(closed["cash"], first["cash"].as_i64().unwrap() + flow);
+}
+
+#[test]
+fn malformed_series_orders_do_not_consume_a_turn() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let path = format!("/api/options/round/{}", first["id"]);
+    for (action, series, quantity, code, status) in [
+        ("buy", 99, Some(1), "order", 400),
+        ("buy", 1, Some(0), "order", 400),
+        ("sell", 2, Some(5), "order", 400),
+        ("buy", 1, None, "order", 400),
+        ("wait", 1, None, "order", 400),
+        ("closeSeries", 1, Some(1), "order", 400),
+        ("closeSeries", 1, None, "noPosition", 422),
+    ] {
+        assert_eq!(
+            series_turn(&game, &first, action, series, quantity, status)["code"],
+            code
+        );
+        assert_eq!(game.json("GET", &path, None, 200), first);
     }
 }

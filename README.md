@@ -53,3 +53,5 @@ M16 adds a margin-stress mission: a scenario raises collateral while the price i
 M17 adds an option round at `/options`. Buy a Call or Put, observe the impact of volatility and time on Black-76 premiums, then close the position or let it settle at expiry.
 
 M18A consolidates the existing option game on `OptionAccount`, adds short Call/Put positions and seller collateral, exposes all five Greeks, and reconciles each observed premium change by price, time and volatility. See `docs/option-game.md`.
+
+M18B adds a six-series board (95/100/105 strikes), shared option positions, per-contract fees, signed premium and settlement cash flows, partial closes and reversals. The existing ATM tutorial remains available; strategy legs execute on separate turns.
