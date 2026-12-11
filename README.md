@@ -7,3 +7,5 @@ M01: exact fixed-point futures accounting, clearing and collateral. M02: determi
 Run `cargo test --workspace --locked`. See `AGENTS.md` and `docs/architecture.md`.
 
 M02 adds a shared multi-contract portfolio and reproducible, seeded synthetic market scenarios. See the architecture notes for limitations.
+
+M03 adds FIFO trading, reductions/reversals, fees and a virtual session journal. Immediate execution at the synthetic mark is a deliberate first-stage model.

@@ -1,0 +1,137 @@
+use crate::{Error, Event, Record, Result};
+use condor_ledger::{Contract, Fill, FillReceipt, Portfolio, Side, Snapshot};
+use condor_market::{Market, Scenario};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstrumentSpec {
+    pub contract: Contract,
+    pub scenario: Scenario,
+    pub margin_per_contract: i64,
+    pub fee_per_contract: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Simulator {
+    market: Market,
+    portfolio: Portfolio,
+    specs: BTreeMap<u32, InstrumentSpec>,
+    journal: Vec<Record>,
+    sequence: u64,
+}
+
+impl Simulator {
+    pub fn new(seed: u64, cash: i64) -> Result<Self> {
+        Ok(Self {
+            market: Market::new(seed),
+            portfolio: Portfolio::new(cash)?,
+            specs: BTreeMap::new(),
+            journal: Vec::new(),
+            sequence: 0,
+        })
+    }
+
+    pub fn register(&mut self, id: u32, spec: InstrumentSpec) -> Result<()> {
+        if self.sequence != 0 {
+            return Err(Error::AlreadyStarted);
+        }
+        if spec.margin_per_contract < 0 || spec.fee_per_contract < 0 {
+            return Err(Error::InvalidInput);
+        }
+        self.market.add(id, spec.scenario)?;
+        self.specs.insert(id, spec);
+        Ok(())
+    }
+
+    pub fn snapshot(&self) -> Result<Snapshot> {
+        Ok(self.portfolio.snapshot()?)
+    }
+
+    pub fn price(&self, id: u32) -> Result<i64> {
+        Ok(self.market.price(id)?)
+    }
+
+    pub fn step(&self) -> u64 {
+        self.market.step()
+    }
+
+    pub fn journal(&self) -> &[Record] {
+        &self.journal
+    }
+
+    /// Immediate virtual execution at the current mark, no liquidity model.
+    pub fn trade(&mut self, id: u32, side: Side, quantity: u32) -> Result<FillReceipt> {
+        let event = self.next_event()?;
+        let fill = self.make_fill(id, side, quantity)?;
+        let receipt = self.portfolio.fill(event, fill)?;
+        self.record(event, Event::Trade { fill, receipt });
+        Ok(receipt)
+    }
+
+    fn make_fill(&self, id: u32, side: Side, quantity: u32) -> Result<Fill> {
+        let spec = self.specs.get(&id).ok_or(Error::UnknownInstrument)?;
+        if quantity == 0 {
+            return Err(Error::InvalidInput);
+        }
+        let current = self.portfolio.net_quantity(id)?;
+        let change = match side {
+            Side::Long => i64::from(quantity),
+            Side::Short => -i64::from(quantity),
+        };
+        let remaining = (current + change).abs();
+        let price = self.market.price(id)?;
+        Ok(Fill {
+            instrument: id,
+            contract: spec.contract,
+            side,
+            quantity,
+            price,
+            mark: price,
+            fee: multiply(spec.fee_per_contract, i64::from(quantity))?,
+            collateral: multiply(spec.margin_per_contract, remaining)?,
+        })
+    }
+
+    pub fn advance(&mut self, shocks: &BTreeMap<u32, i64>) -> Result<()> {
+        let event = self.next_event()?;
+        let mut market = self.market.clone();
+        market.advance(shocks)?;
+        let marks = self
+            .portfolio
+            .instrument_ids()
+            .map(|id| Ok((id, market.price(id)?)))
+            .collect::<Result<BTreeMap<_, _>>>()?;
+        self.portfolio.mark_all(event, &marks)?;
+        let step = market.step();
+        self.market = market;
+        self.record(
+            event,
+            Event::Tick {
+                step,
+                shocks: shocks.clone(),
+                marks,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn clear(&mut self) -> Result<i64> {
+        let event = self.next_event()?;
+        let amount = self.portfolio.clear_all(event)?;
+        self.record(event, Event::Clearing { amount });
+        Ok(amount)
+    }
+
+    fn next_event(&self) -> Result<u64> {
+        self.sequence.checked_add(1).ok_or(Error::Overflow)
+    }
+
+    fn record(&mut self, sequence: u64, event: Event) {
+        self.sequence = sequence;
+        self.journal.push(Record { sequence, event });
+    }
+}
+
+fn multiply(left: i64, right: i64) -> Result<i64> {
+    left.checked_mul(right).ok_or(Error::Overflow)
+}
