@@ -225,7 +225,11 @@ impl OptionRound {
         })
     }
 
-    fn straddle_terms(&self, market: Frame, finished: bool) -> Result<Option<StraddleTerms>, Error> {
+    fn straddle_terms(
+        &self,
+        market: Frame,
+        finished: bool,
+    ) -> Result<Option<StraddleTerms>, Error> {
         let cost = match self.position {
             Some(Position {
                 kind: PositionKind::Straddle,

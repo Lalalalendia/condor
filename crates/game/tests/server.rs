@@ -653,7 +653,10 @@ fn straddle_cost_marks_and_expiry_reconcile_both_legs() {
             json!({"step":5, "contract":"put", "kind":"expired", "price":0, "fee":0}),
         ]
     );
-    assert_eq!(option_turn(&game, &expired, "wait", 409)["code"], "finished");
+    assert_eq!(
+        option_turn(&game, &expired, "wait", 409)["code"],
+        "finished"
+    );
     assert_eq!(game.json("GET", &path, None, 200), expired);
 }
 
