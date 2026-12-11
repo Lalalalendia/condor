@@ -1,5 +1,6 @@
 use condor_engine::{Error, Event, Order, OrderKind, Replay, ReplayError};
 use condor_ledger::{Fill, FillReceipt, Side, Snapshot};
+use std::collections::BTreeMap;
 
 /// Monetary fields are integer minor units. Drawdown is an absolute peak-to-trough loss.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,7 +84,14 @@ impl Session {
     }
 
     pub fn advance(&mut self) -> Result<bool, ReplayError> {
-        let advanced = self.replay.advance()?;
+        self.advance_with_margins(&BTreeMap::new())
+    }
+
+    pub fn advance_with_margins(
+        &mut self,
+        margins: &BTreeMap<u32, i64>,
+    ) -> Result<bool, ReplayError> {
+        let advanced = self.replay.advance_with_margins(margins)?;
         if advanced {
             self.sample()?;
         }

@@ -226,6 +226,7 @@ function render() {
   set("position", position === 0 ? "Без позиции" : `${position > 0 ? "Лонг" : "Шорт"} · ${Math.abs(position)}`, position);
   set("cash", money(state.cash));
   set("collateral", money(state.collateral));
+  renderRisk();
   set("fee", money(state.feePerContract));
   set("equity", money(state.equity));
   set("pnl", money(state.pnl, true), state.pnl);
@@ -239,6 +240,27 @@ function render() {
   renderTrades();
   drawChart();
   renderControls();
+}
+
+function renderRisk() {
+  const risk = state.risk;
+  element("risk-panel").hidden = !risk;
+  if (!risk) return;
+  set("risk-margin", money(risk.marginPerContract));
+  set("risk-free", money(risk.free), risk.free < 0 ? -1 : 0);
+  set("risk-maintenance", money(risk.maintenance));
+  const labels = {
+    healthy: "Достаточно",
+    deficit: "Дефицит ГО",
+    maintenanceBreach: "Ниже минимума",
+    insolvent: "Отрицательный капитал",
+  };
+  set("risk-status", labels[risk.status], risk.status === "healthy" ? 1 : -1);
+  const warning = element("risk-liquidation");
+  warning.hidden = !risk.lastTrigger;
+  if (risk.lastTrigger) {
+    warning.textContent = `Принудительно закрыто контрактов: ${risk.forcedContracts}. При последнем срабатывании капитал ${money(risk.lastTrigger.equity)} был ниже минимальной маржи ${money(risk.lastTrigger.maintenance)}.`;
+  }
 }
 
 function renderTutorial() {
