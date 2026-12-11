@@ -29,12 +29,19 @@ async function smoke() {
     };
     await turnText(0).waitFor();
     assert(await page.locator("#outcome").isHidden());
+    assert(await page.locator("#benchmarks").isHidden());
     await page.locator("#quantity-options label").nth(1).click();
     await page.getByRole("button", { name: "Купить", exact: true }).click();
     await turnText(1).waitFor();
     assert.equal(await page.locator("#position").textContent(), "Лонг · 2");
     await waitRound(2);
 
+    assert(await page.locator("#benchmarks").isVisible());
+    assert.equal(await page.locator("#benchmark-metrics tr").count(), 4);
+    const baselineLong = page.getByRole("row", { name: /Лонг · 1 контракт/ });
+    assert.match(await baselineLong.textContent(), /\+8,40/);
+    const baselineShort = page.getByRole("row", { name: /Шорт · 1 контракт/ });
+    assert.match(await baselineShort.textContent(), /−13,60/);
     assert.equal(await page.locator("#profit-condition").textContent(), "Не выполнена");
     assert.equal(await page.locator("#drawdown-condition").textContent(), "Соблюдён");
     assert.match(await page.locator("#gross-pnl").textContent(), /\+22,00/);
@@ -54,11 +61,13 @@ async function smoke() {
     await page.reload();
     await turnText(14).waitFor();
     assert(await page.locator("#outcome").isVisible());
+    assert(await page.locator("#benchmarks").isVisible());
     await page.locator("#scenario").selectOption("breakout");
     await page.getByRole("button", { name: "Новый раунд" }).click();
     await page.getByRole("heading", { name: "Ложный пробой" }).waitFor();
     await turnText(0).waitFor();
     assert(await page.locator("#outcome").isHidden());
+    assert(await page.locator("#benchmarks").isHidden());
     await page.locator("#scenario").selectOption("variable");
     const seed = page.getByLabel("Код повтора");
     await seed.fill("4294967296");
