@@ -36,6 +36,10 @@
           <select id="scenario" name="scenario" disabled aria-label="Сценарий"></select>
           <button type="submit" class="button button-outline" id="new-round" disabled>Новый раунд</button>
         </div>
+        <div class="scenario-seed" id="seed-field" hidden>
+          <label for="seed">Код повтора</label>
+          <input id="seed" name="seed" type="text" inputmode="numeric" pattern="[0-9]{1,10}" maxlength="10" placeholder="Пусто — новый рынок" autocomplete="off" disabled>
+        </div>
       </form>
     </section>
 
@@ -95,9 +99,15 @@
     </div>
 
     <section id="outcome" class="panel outcome" aria-labelledby="outcome-title" hidden>
-      <div class="outcome-heading" aria-live="polite">
-        <h2 id="outcome-title"></h2>
-        <p id="outcome-detail"></p>
+      <div class="outcome-heading">
+        <div aria-live="polite">
+          <h2 id="outcome-title"></h2>
+          <p id="outcome-detail"></p>
+        </div>
+        <div id="replay-result" class="replay-result" hidden>
+          <span>Код повтора <code id="replay-code"></code></span>
+          <button type="button" class="button button-outline" id="replay-round" disabled>Повторить рынок</button>
+        </div>
       </div>
       <div class="debrief">
         <section>

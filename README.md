@@ -35,3 +35,5 @@ M10 adds offline competitions. Run `cargo run --locked -p condor-lab -- contest 
 M11 adds an offline browser game with two turn-based futures scenarios. Start it with `cargo run --locked -p condor-game` and open [127.0.0.1:8765](http://127.0.0.1:8765). Choose orders as each price is revealed, then compare your closed P&L and drawdown with the mission targets. Use `-- --port PORT` to choose another local port.
 
 M12 shows the profit and drawdown decisions, execution costs and worst drawdown after a browser round. Toggle the chart between quotes and equity, or jump to the drawdown from the review.
+
+M13 adds the variable market mission. Each new round generates a price path. Use the code shown after finishing to repeat that market or share the challenge.

@@ -2,6 +2,7 @@ use crate::round::{Round, RoundError, Turn};
 use crate::scenario::MISSIONS;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
+use std::hash::{BuildHasher, RandomState};
 use std::io::{Cursor, Read};
 use std::net::SocketAddr;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
@@ -32,12 +33,14 @@ pub fn serve(server: &Server, address: SocketAddr) {
 struct App {
     rounds: BTreeMap<u32, Round>,
     last_id: u32,
+    seeds: RandomState,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NewRound {
     mission: String,
+    seed: Option<u32>,
 }
 
 impl App {
@@ -87,7 +90,19 @@ impl App {
             .find(|mission| mission.id == command.mission)
             .ok_or_else(|| Failure::new(404, "mission", "Такого сценария нет."))?;
         let id = self.last_id.checked_add(1).ok_or_else(Failure::server)?;
-        let round = Round::new(id, mission)?;
+        let seed = match (mission.supports_replay(), command.seed) {
+            (true, Some(seed)) => seed,
+            (true, None) => self.seeds.hash_one(id) as u32,
+            (false, None) => 0,
+            (false, Some(_)) => {
+                return Err(Failure::new(
+                    400,
+                    "seed",
+                    "Код повтора доступен для переменного рынка.",
+                ));
+            }
+        };
+        let round = Round::new(id, mission, seed)?;
         let reply = json(201, &round.view()?)?;
         self.rounds.insert(id, round);
         self.last_id = id;

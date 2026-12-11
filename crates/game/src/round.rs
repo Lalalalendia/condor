@@ -92,18 +92,20 @@ pub struct View<'a> {
     samples: &'a [Sample],
     trades: Vec<Trade>,
     debrief: Option<Debrief>,
+    replay_seed: Option<u32>,
 }
 
 #[derive(Clone)]
 pub struct Round {
     id: u32,
     mission: &'static Mission,
+    seed: u32,
     session: Session,
     samples: Vec<Sample>,
 }
 
 impl Round {
-    pub fn new(id: u32, mission: &'static Mission) -> Result<Self, RoundError> {
+    pub fn new(id: u32, mission: &'static Mission, seed: u32) -> Result<Self, RoundError> {
         let config = SessionConfig {
             cash: CASH,
             margin_per_contract: MARGIN,
@@ -114,10 +116,11 @@ impl Round {
             },
             ..SessionConfig::default()
         };
-        let session = Session::new(config.build(mission.history()?)?)?;
+        let session = Session::new(config.build(mission.history(seed)?)?)?;
         let mut round = Self {
             id,
             mission,
+            seed,
             session,
             samples: Vec::new(),
         };
@@ -195,6 +198,7 @@ impl Round {
             samples: &self.samples,
             trades,
             debrief,
+            replay_seed: (self.finished() && self.mission.supports_replay()).then_some(self.seed),
         })
     }
 
@@ -283,7 +287,7 @@ mod tests {
 
     #[test]
     fn only_observed_marks_are_visible_and_buy_uses_bid_ask_spread() {
-        let mut round = Round::new(1, &MISSIONS[0]).unwrap();
+        let mut round = Round::new(1, &MISSIONS[0], 0).unwrap();
         let before = round.view().unwrap();
         assert_eq!(before.samples.len(), 1);
         assert_eq!((before.bid, before.ask), (99, 101));
@@ -299,7 +303,7 @@ mod tests {
 
     #[test]
     fn invalid_or_duplicate_requests_do_not_advance_the_market() {
-        let mut round = Round::new(1, &MISSIONS[0]).unwrap();
+        let mut round = Round::new(1, &MISSIONS[0], 0).unwrap();
         assert_eq!(
             round.play(order(0, Action::Buy, 0)),
             Err(RoundError::InvalidQuantity)
@@ -319,7 +323,7 @@ mod tests {
 
     #[test]
     fn finished_round_closes_position_once_and_has_reproducible_pnl() {
-        let mut round = Round::new(1, &MISSIONS[0]).unwrap();
+        let mut round = Round::new(1, &MISSIONS[0], 0).unwrap();
         let mut repeated = round.clone();
         let turns = MISSIONS[0].info().turns;
         for turn in 0..turns {
@@ -347,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn both_scenarios_can_meet_profit_and_drawdown_targets() {
+    fn both_fixed_scenarios_can_meet_profit_and_drawdown_targets() {
         let strategies = [
             [
                 (0, Action::Buy),
@@ -363,7 +367,7 @@ mod tests {
             ],
         ];
         for (mission, actions) in MISSIONS.iter().zip(strategies) {
-            let mut round = Round::new(1, mission).unwrap();
+            let mut round = Round::new(1, mission, 0).unwrap();
             for turn in 0..mission.info().turns {
                 let action = actions
                     .iter()
