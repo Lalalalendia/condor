@@ -22,8 +22,10 @@ pub const TURNS: usize = TAPE.len() - 1;
 #[serde(rename_all = "camelCase")]
 struct Sensitivities {
     delta: f64,
+    gamma: f64,
     vega_per_point: f64,
     theta_per_day: f64,
+    rho_per_point: f64,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -47,7 +49,56 @@ pub(super) struct Frame {
     put: Quote,
 }
 
+#[derive(Serialize)]
+pub(super) struct Factors {
+    price: i64,
+    time: i64,
+    volatility: i64,
+    total: i64,
+}
+
+#[derive(Serialize)]
+pub(super) struct Attribution {
+    call: Factors,
+    put: Factors,
+}
+
 impl Frame {
+    pub fn settlement_price(self) -> Result<i64, Error> {
+        self.future.checked_mul(PRICE_SCALE).ok_or(Error::Overflow)
+    }
+
+    /// Exact rounded-price bridge in the documented order: future, time, volatility.
+    pub fn change_from(self, previous: Self) -> Result<Attribution, Error> {
+        Ok(Attribution {
+            call: self.factors(previous, Contract::Call)?,
+            put: self.factors(previous, Contract::Put)?,
+        })
+    }
+
+    fn factors(self, previous: Self, contract: Contract) -> Result<Factors, Error> {
+        let before = previous.quote(contract).mark;
+        let price = reprice(
+            contract,
+            self.future,
+            previous.days,
+            previous.volatility_percent,
+        )?;
+        let time = reprice(
+            contract,
+            self.future,
+            self.days,
+            previous.volatility_percent,
+        )?;
+        let after = self.quote(contract).mark;
+        Ok(Factors {
+            price: difference(price, before)?,
+            time: difference(time, price)?,
+            volatility: difference(after, time)?,
+            total: difference(after, before)?,
+        })
+    }
+
     pub fn at(step: usize) -> Result<Self, Error> {
         let &(future, days, volatility_percent) = TAPE.get(step).ok_or(Error::Finished)?;
         let model = PricingModel::Black76 {
@@ -72,10 +123,6 @@ impl Frame {
             Contract::Call => self.call,
             Contract::Put => self.put,
         }
-    }
-
-    pub fn future_minor(self) -> Result<i64, Error> {
-        self.future.checked_mul(PRICE_SCALE).ok_or(Error::Overflow)
     }
 }
 
@@ -118,10 +165,33 @@ fn quote(
         time_value: mark.checked_sub(intrinsic).ok_or(Error::Overflow)?,
         greeks: Some(Sensitivities {
             delta: greeks.delta,
+            gamma: greeks.gamma,
             vega_per_point: greeks.vega / 100.0,
             theta_per_day: greeks.theta / 365.0,
+            rho_per_point: greeks.rho / 100.0,
         }),
     })
+}
+
+fn reprice(contract: Contract, future: i64, days: u32, volatility: u32) -> Result<i64, Error> {
+    let spec = OptionSpec::new(contract.kind(), STRIKE as f64).map_err(|_| Error::Pricing)?;
+    let value = spec
+        .value(
+            PricingModel::Black76 {
+                futures_price: future as f64,
+            },
+            Inputs {
+                years_to_expiry: f64::from(days) / 365.0,
+                volatility: f64::from(volatility) / 100.0,
+                risk_free_rate: RATE,
+            },
+        )
+        .map_err(|_| Error::Pricing)?;
+    minor_units(value.premium)
+}
+
+fn difference(after: i64, before: i64) -> Result<i64, Error> {
+    after.checked_sub(before).ok_or(Error::Overflow)
 }
 
 fn minor_units(premium: f64) -> Result<i64, Error> {

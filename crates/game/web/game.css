@@ -251,3 +251,5 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 .risk-note, .risk-warning { margin-top: 8px; font-size: 12px; line-height: 1.5; }
 .risk-note { color: var(--muted); }
 .risk-warning { color: #f3a094; }
+
+#option-attribution table { min-width: 470px; }

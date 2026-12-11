@@ -18,9 +18,15 @@ function controls() {
       const quote = action === "buyCall" ? optionState.market.call : optionState.market.put;
       enabled = !optionState.position && optionState.cash >= quote.ask + optionState.feePerTrade;
     }
+    if (active && (action === "sellCall" || action === "sellPut")) {
+      const quote = action === "sellCall" ? optionState.market.call : optionState.market.put;
+      const cash = optionState.cash + quote.bid - optionState.feePerTrade;
+      enabled = !optionState.position && quote.bid > 0
+        && cash >= optionState.shortMargin && cash - quote.mark >= optionState.shortMargin;
+    }
     if (active && action === "buyStraddle") {
       enabled = !optionState.position && !!optionState.straddle
-        && optionState.cash >= optionState.straddle.cost;
+        && optionState.freeCash >= optionState.straddle.cost;
     }
     if (active && action === "close") enabled = !!optionState.position;
     button.disabled = !enabled;
@@ -60,9 +66,15 @@ function show(round) {
   const timeline = element("timeline");
   timeline.max = round.turns;
   timeline.value = round.turn;
-  set("position", round.position ? contractName[round.position] : "Без позиции");
+  const positionName = round.position ? contractName[round.position] : "Без позиции";
+  set("position", round.quantity < 0 ? "Шорт · " + positionName : positionName);
   set("cash", money(round.cash));
   set("fee", money(round.feePerTrade));
+  set("option-value", money(round.marketValue, true), round.marketValue);
+  set("option-collateral", money(round.collateral));
+  set("option-free-cash", money(round.freeCash), round.freeCash < 0 ? -1 : 0);
+  set("option-free-equity", money(round.freeEquity), round.freeEquity < 0 ? -1 : 0);
+  set("option-short-margin", money(round.shortMargin));
   set("equity", money(round.equity));
   set("pnl", money(round.pnl, true), round.pnl);
   set("drawdown", money(round.maxDrawdown));
@@ -70,6 +82,7 @@ function show(round) {
   renderQuotes(round);
   renderStraddle(round);
   renderHistory(round);
+  renderAttribution(round);
   renderTrades(round);
   renderOutcome(round);
   controls();
@@ -105,8 +118,10 @@ function renderQuotes(round) {
       ["Bid", money(quote.bid)], ["Ask", money(quote.ask)],
       ["Внутренняя", money(quote.intrinsic)], ["Временная", money(quote.timeValue, true)],
       ["Дельта", greeks ? greekFormat.format(greeks.delta) : "—"],
+      ["Гамма", greeks ? greekFormat.format(greeks.gamma) : "—"],
       ["Вега · 1 п.п.", greeks ? money(greeks.vegaPerPoint * 100, true) : "—"],
       ["Тета · день", greeks ? money(greeks.thetaPerDay * 100, true) : "—"],
+      ["Ро · 1 п.п.", greeks ? money(greeks.rhoPerPoint * 100, true) : "—"],
     ];
     for (const [label, value] of values) {
       const line = document.createElement("div");
@@ -138,6 +153,28 @@ function renderHistory(round) {
   });
 }
 
+function renderAttribution(round) {
+  element("option-attribution").hidden = !round.attribution;
+  const rows = element("option-attribution-rows");
+  rows.replaceChildren();
+  if (!round.attribution) return;
+  for (const kind of ["call", "put"]) {
+    const factors = round.attribution[kind];
+    const row = rows.insertRow();
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent = contractName[kind];
+    row.append(label);
+    for (const factor of ["price", "time", "volatility", "total"]) {
+      const value = factors[factor];
+      const cell = row.insertCell();
+      cell.textContent = money(value, true);
+      cell.classList.toggle("positive", value > 0);
+      cell.classList.toggle("negative", value < 0);
+    }
+  }
+}
+
 function renderTrades(round) {
   const rows = element("option-trades");
   rows.replaceChildren();
@@ -148,11 +185,15 @@ function renderTrades(round) {
     cell.textContent = "Пока нет операций.";
     return;
   }
-  const actionName = { bought: "Покупка", sold: "Продажа", expired: "Экспирация" };
+  const actionName = {
+    bought: "Покупка", sold: "Закрытие лонга", written: "Продажа (шорт)",
+    covered: "Выкуп шорта", expired: "Экспирация", expiredShort: "Экспирация шорта",
+  };
   for (const trade of round.trades) {
+    const debit = ["bought", "covered", "expiredShort"].includes(trade.kind);
     appendRow(rows, [
       trade.step, contractName[trade.contract], actionName[trade.kind],
-      money(trade.kind === "bought" ? -trade.price : trade.price, true), money(trade.fee),
+      money(debit ? -trade.price : trade.price, true), money(trade.fee),
     ]);
   }
 }
@@ -163,16 +204,20 @@ function renderOutcome(round) {
   outcome.classList.toggle("won", round.pnl >= 0);
   if (!round.finished) return;
 
-  const expired = round.trades.filter((trade) => trade.kind === "expired");
+  const trade = round.trades.at(-1);
+  const expiredLong = round.trades.filter((trade) => trade.kind === "expired");
   let result = "К экспирации открытых позиций нет.";
-  if (expired.length === 2) {
-    const payout = expired.reduce((sum, trade) => sum + trade.price, 0);
+  if (expiredLong.length === 2) {
+    const payout = expiredLong.reduce((sum, trade) => sum + trade.price, 0);
     result = `Выплата по стрэддлу ${money(payout)}.`;
-  } else if (expired.length === 1) {
-    const [trade] = expired;
+  } else if (trade?.kind === "expired") {
     result = trade.price > 0
       ? `По ${contractName[trade.contract]} начислено ${money(trade.price)}.`
       : `${contractName[trade.contract]} истёк без выплаты.`;
+  } else if (trade?.kind === "expiredShort") {
+    result = trade.price > 0
+      ? `По короткому ${contractName[trade.contract]} списано ${money(trade.price)}.`
+      : `Короткий ${contractName[trade.contract]} истёк без выплаты.`;
   }
   set("outcome-detail", `${result} Итог ${money(round.pnl, true)}.`);
 }

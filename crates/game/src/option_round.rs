@@ -1,10 +1,14 @@
 mod market;
+mod position;
 
 use crate::round::identity::record_key;
 use crate::scenario::{CASH, FEE};
-use condor_options::{AccountError, OptionAccount, OptionFill, OptionKind, SeriesSpec};
+use condor_options::{AccountError, OptionAccount, OptionFill, SeriesSpec};
 use market::{Frame, STRIKE, STRIKE_MINOR, TURNS};
+use position::{CONTRACTS, Contract, PositionKind, StraddleTerms};
 use serde::{Deserialize, Serialize};
+
+const SHORT_MARGIN: i64 = 18_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
@@ -12,7 +16,9 @@ pub enum Error {
     Finished,
     PositionOpen,
     NoPosition,
+    NoBid,
     InsufficientCash,
+    InsufficientCollateral,
     Pricing,
     Overflow,
 }
@@ -20,75 +26,10 @@ pub enum Error {
 impl From<AccountError> for Error {
     fn from(error: AccountError) -> Self {
         match error {
-            AccountError::InsufficientCollateral => Self::InsufficientCash,
-            AccountError::Overflow => Self::Overflow,
-            _ => Self::Pricing,
+            AccountError::InsufficientCollateral => Self::InsufficientCollateral,
+            _ => Self::Overflow,
         }
     }
-}
-
-#[derive(Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-enum Contract {
-    Call,
-    Put,
-}
-
-impl Contract {
-    const ALL: [Self; 2] = [Self::Call, Self::Put];
-
-    fn series(self) -> u32 {
-        match self {
-            Self::Call => 1,
-            Self::Put => 2,
-        }
-    }
-
-    fn kind(self) -> OptionKind {
-        match self {
-            Self::Call => OptionKind::Call,
-            Self::Put => OptionKind::Put,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-enum PositionKind {
-    Call,
-    Put,
-    Straddle,
-}
-
-impl PositionKind {
-    fn legs(self) -> &'static [Contract] {
-        match self {
-            Self::Call => &[Contract::Call],
-            Self::Put => &[Contract::Put],
-            Self::Straddle => &Contract::ALL,
-        }
-    }
-
-    fn entry_cost(self, market: Frame) -> Result<i64, Error> {
-        self.legs().iter().try_fold(0_i64, |sum, &contract| {
-            sum.checked_add(market.quote(contract).ask)
-                .and_then(|sum| sum.checked_add(FEE))
-                .ok_or(Error::Overflow)
-        })
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Position {
-    kind: PositionKind,
-    entry_cost: i64,
-}
-
-#[derive(Serialize)]
-struct StraddleTerms {
-    cost: i64,
-    lower: i64,
-    upper: i64,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -97,6 +38,8 @@ pub enum Action {
     BuyCall,
     BuyPut,
     BuyStraddle,
+    SellCall,
+    SellPut,
     Close,
     Wait,
 }
@@ -113,7 +56,10 @@ pub struct Turn {
 enum TradeKind {
     Bought,
     Sold,
+    Written,
+    Covered,
     Expired,
+    ExpiredShort,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -141,8 +87,15 @@ pub struct View<'a> {
     fee_per_trade: i64,
     position: Option<PositionKind>,
     straddle: Option<StraddleTerms>,
+    quantity: i32,
+    market_value: i64,
+    collateral: i64,
+    free_cash: i64,
+    free_equity: i64,
+    short_margin: i64,
     finished: bool,
     market: Frame,
+    attribution: Option<market::Attribution>,
     history: &'a [Frame],
     trades: &'a [Trade],
 }
@@ -154,22 +107,22 @@ pub struct OptionRound {
     peak: i64,
     max_drawdown: i64,
     fees: i64,
-    position: Option<Position>,
+    straddle_cost: Option<i64>,
     history: Vec<Frame>,
     trades: Vec<Trade>,
 }
 
 impl OptionRound {
     pub fn new(id: u32) -> Result<Self, Error> {
-        let frame = Frame::at(0)?;
+        let initial = Frame::at(0)?;
         Ok(Self {
             id,
-            account: open_account(CASH, frame)?,
+            account: open_account(CASH, initial)?,
             peak: CASH,
             max_drawdown: 0,
             fees: 0,
-            position: None,
-            history: vec![frame],
+            straddle_cost: None,
+            history: vec![initial],
             trades: Vec::new(),
         })
     }
@@ -185,16 +138,18 @@ impl OptionRound {
         let mut next = self.clone();
         let current = next.current();
         match command.action {
-            Action::BuyCall => next.buy(PositionKind::Call, current)?,
-            Action::BuyPut => next.buy(PositionKind::Put, current)?,
-            Action::BuyStraddle => next.buy(PositionKind::Straddle, current)?,
-            Action::Close => next.sell(current)?,
+            Action::BuyCall => next.open_long(PositionKind::Call, current)?,
+            Action::BuyPut => next.open_long(PositionKind::Put, current)?,
+            Action::BuyStraddle => next.open_long(PositionKind::Straddle, current)?,
+            Action::SellCall => next.open_short(Contract::Call, current)?,
+            Action::SellPut => next.open_short(Contract::Put, current)?,
+            Action::Close => next.close(current)?,
             Action::Wait => {}
         }
         next.observe()?;
         let frame = Frame::at(step + 1)?;
         next.history.push(frame);
-        next.update_market(frame)?;
+        next.advance(frame)?;
         next.observe()?;
         *self = next;
         Ok(())
@@ -202,115 +157,161 @@ impl OptionRound {
 
     pub fn view(&self) -> Result<View<'_>, Error> {
         let market = self.current();
-        let account = self.account.snapshot()?;
+        let snapshot = self.account.snapshot()?;
+        let position = self.position()?;
         let finished = self.step() == TURNS;
+        let straddle_cost = match (self.straddle_cost, position, finished) {
+            (Some(paid), Some((PositionKind::Straddle, 1)), false) => Some(paid),
+            (_, None, false) => Some(PositionKind::Straddle.entry_cost(market)?),
+            _ => None,
+        };
+        let attribution = self
+            .history
+            .iter()
+            .rev()
+            .nth(1)
+            .map(|previous| market.change_from(*previous))
+            .transpose()?;
         Ok(View {
             id: self.id,
             record_key: record_key(self.id),
             turn: self.step(),
             turns: TURNS,
             strike: STRIKE,
-            cash: account.cash,
-            equity: account.equity,
-            pnl: account.equity.checked_sub(CASH).ok_or(Error::Overflow)?,
+            cash: snapshot.cash,
+            equity: snapshot.equity,
+            pnl: snapshot.equity.checked_sub(CASH).ok_or(Error::Overflow)?,
             fees: self.fees,
             max_drawdown: self.max_drawdown,
             fee_per_trade: FEE,
-            position: self.position.map(|position| position.kind),
-            straddle: self.straddle_terms(market, finished)?,
+            position: position.map(|(kind, _)| kind),
+            straddle: straddle_cost.map(StraddleTerms::from_cost).transpose()?,
+            quantity: position.map_or(0, |(_, quantity)| quantity),
+            market_value: snapshot.market_value,
+            collateral: snapshot.collateral,
+            free_cash: snapshot.free_cash,
+            free_equity: snapshot.free_equity,
+            short_margin: SHORT_MARGIN,
             finished,
             market,
+            attribution,
             history: &self.history,
             trades: &self.trades,
         })
     }
 
-    fn straddle_terms(
-        &self,
-        market: Frame,
-        finished: bool,
-    ) -> Result<Option<StraddleTerms>, Error> {
-        let cost = match self.position {
-            Some(Position {
-                kind: PositionKind::Straddle,
-                entry_cost,
-            }) => entry_cost,
-            None if !finished => PositionKind::Straddle.entry_cost(market)?,
-            _ => return Ok(None),
-        };
-        Ok(Some(StraddleTerms {
-            cost,
-            lower: STRIKE_MINOR.checked_sub(cost).ok_or(Error::Overflow)?,
-            upper: STRIKE_MINOR.checked_add(cost).ok_or(Error::Overflow)?,
-        }))
+    fn position(&self) -> Result<Option<(PositionKind, i32)>, Error> {
+        let call = self.account.position(Contract::Call.id())?;
+        let put = self.account.position(Contract::Put.id())?;
+        match (call, put) {
+            (0, 0) => Ok(None),
+            (1, 1) => Ok(Some((PositionKind::Straddle, 1))),
+            (quantity, 0) => Ok(Some((PositionKind::Call, quantity))),
+            (0, quantity) => Ok(Some((PositionKind::Put, quantity))),
+            _ => Err(Error::Overflow),
+        }
     }
 
-    fn buy(&mut self, kind: PositionKind, market: Frame) -> Result<(), Error> {
-        if self.position.is_some() {
+    fn ensure_flat(&self) -> Result<(), Error> {
+        if self.position()?.is_some() {
             return Err(Error::PositionOpen);
         }
-        let entry_cost = kind.entry_cost(market)?;
-        if self.account.snapshot()?.free_cash < entry_cost {
+        Ok(())
+    }
+
+    fn open_long(&mut self, kind: PositionKind, market: Frame) -> Result<(), Error> {
+        self.ensure_flat()?;
+        let cost = kind.entry_cost(market)?;
+        if self.account.snapshot()?.free_cash < cost {
             return Err(Error::InsufficientCash);
         }
         for &contract in kind.legs() {
-            let price = market.quote(contract).ask;
-            self.fill(contract, 1, price)?;
-            self.record(contract, TradeKind::Bought, price, FEE)?;
+            self.fill(contract, 1, market.quote(contract).ask, TradeKind::Bought)?;
         }
-        self.position = Some(Position { kind, entry_cost });
-        Ok(())
-    }
-
-    fn sell(&mut self, market: Frame) -> Result<(), Error> {
-        let position = self.position.take().ok_or(Error::NoPosition)?;
-        for &contract in position.kind.legs() {
-            let price = market.quote(contract).bid;
-            self.fill(contract, -1, price)?;
-            self.record(contract, TradeKind::Sold, price, FEE)?;
+        if matches!(kind, PositionKind::Straddle) {
+            self.straddle_cost = Some(cost);
         }
         Ok(())
     }
 
-    fn fill(&mut self, contract: Contract, quantity: i32, price: i64) -> Result<(), Error> {
+    fn open_short(&mut self, contract: Contract, market: Frame) -> Result<(), Error> {
+        self.ensure_flat()?;
+        let bid = market.quote(contract).bid;
+        if bid == 0 {
+            return Err(Error::NoBid);
+        }
+        self.fill(contract, -1, bid, TradeKind::Written)
+    }
+
+    fn close(&mut self, market: Frame) -> Result<(), Error> {
+        let (position, quantity) = self.position()?.ok_or(Error::NoPosition)?;
+        for &contract in position.legs() {
+            let quote = market.quote(contract);
+            let (price, kind) = if quantity > 0 {
+                (quote.bid, TradeKind::Sold)
+            } else {
+                (quote.ask, TradeKind::Covered)
+            };
+            self.fill(contract, -quantity, price, kind)?;
+        }
+        self.straddle_cost = None;
+        Ok(())
+    }
+
+    fn fill(
+        &mut self,
+        contract: Contract,
+        quantity: i32,
+        price: i64,
+        kind: TradeKind,
+    ) -> Result<(), Error> {
+        let event = self.event()?;
         self.account.trade(
-            self.next_event()?,
+            event,
             OptionFill {
-                series: contract.series(),
+                series: contract.id(),
                 quantity,
                 price,
                 fee: FEE,
             },
         )?;
-        Ok(())
+        self.record(contract, kind, price, FEE)
     }
 
-    fn update_market(&mut self, frame: Frame) -> Result<(), Error> {
-        for contract in Contract::ALL {
-            let event = self.next_event()?;
+    fn advance(&mut self, frame: Frame) -> Result<(), Error> {
+        for contract in CONTRACTS {
+            let event = self.event()?;
             if frame.days == 0 {
                 let settlement =
                     self.account
-                        .settle(event, contract.series(), frame.future_minor()?)?;
-                if settlement.quantity != 0 {
-                    self.record(contract, TradeKind::Expired, settlement.cash_delta, 0)?;
-                }
+                        .settle(event, contract.id(), frame.settlement_price()?)?;
+                let kind = match settlement.quantity {
+                    1 => TradeKind::Expired,
+                    -1 => TradeKind::ExpiredShort,
+                    0 => continue,
+                    _ => return Err(Error::Overflow),
+                };
+                self.record(contract, kind, settlement.payoff_ticks, 0)?;
             } else {
-                self.account
-                    .revalue(event, contract.series(), frame.quote(contract).mark, 0)?;
+                self.account.revalue(
+                    event,
+                    contract.id(),
+                    frame.quote(contract).mark,
+                    SHORT_MARGIN,
+                )?;
             }
         }
         if frame.days == 0 {
-            self.position = None;
+            self.straddle_cost = None;
         }
         Ok(())
     }
 
-    fn next_event(&self) -> Result<u64, Error> {
+    fn event(&self) -> Result<u64, Error> {
         self.account
             .journal()
             .last()
-            .map_or(0, |event| event.sequence)
+            .map_or(0, |record| record.sequence)
             .checked_add(1)
             .ok_or(Error::Overflow)
     }
@@ -323,9 +324,8 @@ impl OptionRound {
         fee: i64,
     ) -> Result<(), Error> {
         self.fees = self.fees.checked_add(fee).ok_or(Error::Overflow)?;
-        let step = self.step();
         self.trades.push(Trade {
-            step,
+            step: self.step(),
             contract,
             kind,
             price,
@@ -351,18 +351,18 @@ impl OptionRound {
     }
 }
 
-fn open_account(cash: i64, market: Frame) -> Result<OptionAccount, Error> {
+fn open_account(cash: i64, initial: Frame) -> Result<OptionAccount, Error> {
     let mut account = OptionAccount::new(cash)?;
-    for contract in Contract::ALL {
+    for contract in CONTRACTS {
         account.register(
-            contract.series(),
+            contract.id(),
             SeriesSpec {
                 kind: contract.kind(),
                 strike: STRIKE_MINOR,
                 tick_value: 1,
-                short_margin: 0,
+                short_margin: SHORT_MARGIN,
             },
-            market.quote(contract).mark,
+            initial.quote(contract).mark,
         )?;
     }
     Ok(account)
@@ -388,7 +388,8 @@ mod tests {
             Err(Error::InsufficientCash)
         );
         assert_eq!(round.account, account);
-        assert!(round.position.is_none());
+        assert!(round.position().unwrap().is_none());
+        assert!(round.straddle_cost.is_none());
         assert!(round.trades.is_empty());
         assert_eq!(round.fees, 0);
         assert_eq!(round.step(), 0);

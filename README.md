@@ -52,4 +52,6 @@ M16 adds a margin-stress mission: a scenario raises collateral while the price i
 
 M17 adds an option round at `/options`. Buy a Call or Put, observe the impact of volatility and time on Black-76 premiums, then close the position or let it settle at expiry.
 
-M18 adds a long straddle in the same round. Buy one Call and one Put at the same strike in a single action. The ticket gives the total entry cost and both expiry break-even prices.
+M18A consolidates the existing option game on `OptionAccount`, adds short Call/Put positions and seller collateral, exposes all five Greeks, and reconciles each observed premium change by price, time and volatility. See `docs/option-game.md`.
+
+The long straddle buys a Call and a Put with the same strike in a single action. The ticket gives the total entry cost and both expiry break-even prices.
