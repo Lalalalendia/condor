@@ -613,12 +613,18 @@ fn short_call_uses_the_option_account_and_pays_expiry_obligation() {
     assert_eq!(short["quantity"], -1);
     assert_eq!(short["cash"], cash + bid - fee);
     assert_eq!(short["collateral"], 18_000);
-    assert_eq!(short["marketValue"], -short["market"]["call"]["mark"].as_i64().unwrap());
+    assert_eq!(
+        short["marketValue"],
+        -short["market"]["call"]["mark"].as_i64().unwrap()
+    );
     assert_eq!(
         short["equity"],
         short["cash"].as_i64().unwrap() + short["marketValue"].as_i64().unwrap()
     );
-    assert_eq!(option_turn(&game, &short, "sellPut", 422)["code"], "positionOpen");
+    assert_eq!(
+        option_turn(&game, &short, "sellPut", 422)["code"],
+        "positionOpen"
+    );
     let result = finish_option(&game, short);
     assert_eq!(result["cash"], cash + bid - fee - 700);
     assert_eq!(result["equity"], result["cash"]);
@@ -672,7 +678,12 @@ fn premium_attribution_reconciles_every_observed_frame() {
                 assert!(vol > 0);
                 assert!(total > 0);
                 assert!(next["market"][kind]["greeks"]["gamma"].as_f64().unwrap() > 0.0);
-                assert!(next["market"][kind]["greeks"]["rhoPerPoint"].as_f64().unwrap() < 0.0);
+                assert!(
+                    next["market"][kind]["greeks"]["rhoPerPoint"]
+                        .as_f64()
+                        .unwrap()
+                        < 0.0
+                );
             }
             if next["finished"] == true {
                 assert_eq!(vol, 0);
