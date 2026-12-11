@@ -90,6 +90,17 @@
           <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
           <div><dt>Гарантийное обеспечение</dt><dd id="collateral">—</dd></div>
         </dl>
+        <section class="risk-panel" id="risk-panel" aria-label="Маржинальный риск" hidden>
+          <h3>Маржинальный риск</h3>
+          <dl class="trade-details">
+            <div><dt>ГО за контракт</dt><dd id="risk-margin">—</dd></div>
+            <div><dt>Свободное обеспечение</dt><dd id="risk-free">—</dd></div>
+            <div><dt>Минимальная маржа</dt><dd id="risk-maintenance">—</dd></div>
+            <div><dt>Состояние</dt><dd id="risk-status">—</dd></div>
+          </dl>
+          <p class="risk-note">Порог ликвидации в этом сценарии — 75% от требуемого ГО.</p>
+          <p id="risk-liquidation" class="risk-warning" role="status" hidden></p>
+        </section>
         <p id="tutorial-guide" class="tutorial-guide" aria-live="polite" hidden></p>
         <fieldset class="order-size" id="quantity-controls" disabled>
           <legend>Количество контрактов</legend>

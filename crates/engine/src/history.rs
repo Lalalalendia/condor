@@ -125,11 +125,19 @@ impl Replay {
     /// Return false at the end of the data. A failed frame leaves the cursor
     /// and the terminal at the previous frame.
     pub fn advance(&mut self) -> Result<bool, ReplayError> {
+        self.advance_with_margins(&BTreeMap::new())
+    }
+
+    /// Apply scenario margin updates atomically with the next historical frame.
+    pub fn advance_with_margins(
+        &mut self,
+        margins: &BTreeMap<u32, i64>,
+    ) -> Result<bool, ReplayError> {
         let Some(frame) = self.history.frames.get(self.cursor + 1) else {
             return Ok(false);
         };
         self.terminal
-            .advance_historical(frame.timestamp, &frame.prices)?;
+            .advance_historical(frame.timestamp, &frame.prices, margins)?;
         self.cursor += 1;
         Ok(true)
     }

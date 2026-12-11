@@ -47,3 +47,5 @@ M15 compares the finished browser round against three fixed controls on the iden
 The browser opens with a three-turn tutorial for a new player. The daily market is shared by date in UTC, and the browser keeps a history of completed rounds.
 
 Download the Linux x64 or Windows x64 archive from a successful GitHub Actions run. Unpack it, launch the executable and open the local address it prints. Each archive contains `START.txt`; its SHA-256 file is included in the Actions artifact.
+
+M16 adds a margin-stress mission: a scenario raises collateral while the price is unchanged, with the existing automatic liquidation policy and visible margin reserve, minimum requirement and liquidation explanation.
