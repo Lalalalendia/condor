@@ -141,6 +141,40 @@ impl Simulator {
         Ok(())
     }
 
+    pub fn net_quantity(&self, id: u32) -> Result<i64> {
+        Ok(self.portfolio.net_quantity(id)?)
+    }
+
+    pub(crate) fn held_instruments(&self) -> Vec<u32> {
+        self.portfolio.instrument_ids().collect()
+    }
+
+    /// Update the scenario's per-contract margin without moving cash.
+    pub fn set_margin(&mut self, id: u32, amount: i64) -> Result<()> {
+        if amount < 0 {
+            return Err(Error::InvalidInput);
+        }
+        let event = self.next_event()?;
+        let spec = self.specs.get_mut(&id).ok_or(Error::UnknownInstrument)?;
+        let previous = spec.margin_per_contract;
+        let quantity = self.portfolio.net_quantity(id)?.abs();
+        let collateral = multiply(amount, quantity)?;
+        if quantity > 0 {
+            self.portfolio.set_collateral(event, id, collateral)?;
+        }
+        spec.margin_per_contract = amount;
+        self.record(
+            event,
+            Event::MarginChanged {
+                instrument: id,
+                previous,
+                current: amount,
+                collateral,
+            },
+        );
+        Ok(())
+    }
+
     pub fn clear(&mut self) -> Result<i64> {
         let event = self.next_event()?;
         let amount = self.portfolio.clear_all(event)?;

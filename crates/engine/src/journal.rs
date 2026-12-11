@@ -12,6 +12,12 @@ pub enum Event {
         shocks: BTreeMap<u32, i64>,
         marks: BTreeMap<u32, i64>,
     },
+    MarginChanged {
+        instrument: u32,
+        previous: i64,
+        current: i64,
+        collateral: i64,
+    },
     Clearing {
         amount: i64,
     },
