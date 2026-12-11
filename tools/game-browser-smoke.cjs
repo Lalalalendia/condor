@@ -204,9 +204,29 @@ async function smoke() {
     await optionTurn(2).waitFor();
     assert.equal(await page.locator("#position").textContent(), "Без позиции");
     assert.match(await page.locator("#option-trades").textContent(), /Выкуп шорта/);
+
+    await page.locator("#option-scenario").selectOption("flat");
+    await page.getByRole("button", { name: "Новый раунд", exact: true }).click();
+    await page.getByRole("heading", { name: "Фьючерс у страйка", exact: true }).waitFor();
+    await optionTurn(0).waitFor();
+    assert.equal(await page.locator("#straddle-cost").textContent(), initialCost);
+    await page.getByRole("button", { name: "Купить стрэддл" }).click();
+    await optionTurn(1).waitFor();
+    await page.reload();
+    await optionTurn(1).waitFor();
+    assert.equal(await page.locator("#option-scenario").inputValue(), "flat");
+    for (let turn = 2; turn <= 5; turn += 1) {
+      await page.getByRole("button", { name: "Пропустить ход" }).click();
+      await optionTurn(turn).waitFor();
+      assert.equal(await page.locator("#future").textContent(), initialFuture);
+    }
+    assert.match(await page.locator("#outcome-detail").textContent(), /Выплата по стрэддлу 0,00/);
+    assert.equal(await page.locator("#pnl").textContent(), `−${initialCost}`);
+
     await page.getByRole("link", { name: "Фьючерсы", exact: true }).click();
     await turnText(0).waitFor();
-    assert.equal(await page.locator("#history-count").textContent(), "6");
+    assert.equal(await page.locator("#history-count").textContent(), "7");
+    assert.match(await page.locator("#history-rows").textContent(), /Опционы · Фьючерс у страйка/);
 
     await page.locator("#scenario").selectOption("margin");
     await page.getByRole("button", { name: "Новый раунд" }).click();
@@ -230,7 +250,7 @@ async function smoke() {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     assert.deepEqual(errors, []);
-    console.log("Chrome passed margin stress, short options, straddle expiry, saved history and mobile layout.");
+    console.log("Chrome passed margin stress, short options, both straddle scenarios, saved history and mobile layout.");
   } finally {
     await browser?.close();
     await stopServer(server);

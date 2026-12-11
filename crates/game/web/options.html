@@ -35,7 +35,16 @@
         <h1 id="mission-title">Волатильность и премия</h1>
         <p id="mission-description">Открой позицию или пропусти ход и посмотри, как меняется премия до экспирации.</p>
       </div>
-      <button type="button" class="button button-outline" id="new-option-round" disabled>Новый раунд</button>
+      <form class="scenario-picker" id="start-option-round">
+        <label for="option-scenario">Сценарий</label>
+        <div class="scenario-fields">
+          <select id="option-scenario" name="scenario" disabled>
+            <option value="volatility">Волатильность и премия</option>
+            <option value="flat">Фьючерс у страйка</option>
+          </select>
+          <button type="submit" class="button button-outline" id="new-option-round" disabled>Новый раунд</button>
+        </div>
+      </form>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
 

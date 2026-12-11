@@ -1,6 +1,6 @@
 # M18A Consolidated option round
 
-The round retains the M17 five-turn volatility scenario, navigation, record keys, session recovery and completed round history. The board quotes a single strike for Call and Put.
+The round offers the five-turn volatility scenario and a flat futures scenario. Both use the same initial quotes, remaining time and volatility at every step. The flat scenario fixes the futures at the strike, so a held straddle pays zero at expiry. A round stores its scenario at creation, exposes only observed quotes and retains the scenario on reload. Completed results identify the scenario. An empty round-creation command starts the original market. The board quotes a single strike for Call and Put.
 
 The market produces Black-76 premium quotes in kopecks, with a synthetic spread and a strike of 100 rubles. The game registers both series in the premium-style OptionAccount. The fixed scenario short reserve is 180 rubles per short contract. The player can hold one long or short contract or one long straddle. A short requires a positive bid and is covered at the ask. A long is sold at the bid. The straddle uses one atomic action for both legs at entry and close. At expiry both series settle exactly once, with a fee-free cash debit for a short and credit for a long. Rejected actions and stale turns leave the round intact. The futures game has its own account.
 

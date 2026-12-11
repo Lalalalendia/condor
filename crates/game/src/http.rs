@@ -1,4 +1,6 @@
-use crate::option_round::{Error as OptionError, OptionRound, Turn as OptionTurn};
+use crate::option_round::{
+    Error as OptionError, OptionRound, Scenario as OptionScenario, Turn as OptionTurn,
+};
 use crate::round::{Round, RoundError, Turn};
 use crate::scenario::MISSIONS;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -49,6 +51,13 @@ struct NewRound {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EmptyCommand {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewOptionRound {
+    #[serde(default)]
+    scenario: OptionScenario,
+}
 
 impl App {
     fn handle(&mut self, request: &mut Request) -> Reply {
@@ -109,8 +118,8 @@ impl App {
                 json(200, &round.view()?)
             }
             (Method::Post, ["", "api", "options", "round"]) => {
-                let EmptyCommand {} = read_json(request)?;
-                self.start_option()
+                let NewOptionRound { scenario } = read_json(request)?;
+                self.start_option(scenario)
             }
             (Method::Get, ["", "api", "options", "round", id]) => {
                 let round = self.option_round(parse_id(id)?)?;
@@ -165,9 +174,9 @@ impl App {
         Ok(reply)
     }
 
-    fn start_option(&mut self) -> Result<Reply, Failure> {
+    fn start_option(&mut self, scenario: OptionScenario) -> Result<Reply, Failure> {
         let id = self.last_id.checked_add(1).ok_or_else(Failure::server)?;
-        let round = OptionRound::new(id)?;
+        let round = OptionRound::new(id, scenario)?;
         let reply = json(201, &round.view()?)?;
         self.option_rounds.insert(id, round);
         self.last_id = id;
