@@ -100,7 +100,13 @@ impl Strategy {
         for leg in &self.legs {
             let values = match leg.option {
                 Some(option) => {
-                    let Greeks { delta, gamma, vega, theta, rho } = option.greeks(model, inputs)?;
+                    let Greeks {
+                        delta,
+                        gamma,
+                        vega,
+                        theta,
+                        rho,
+                    } = option.greeks(model, inputs)?;
                     [delta, gamma, vega, theta, rho]
                 }
                 None => [1.0, 0.0, 0.0, 0.0, 0.0],
@@ -110,12 +116,22 @@ impl Strategy {
             }
         }
         let [delta, gamma, vega, theta, rho] = totals;
-        Ok(Greeks { delta, gamma, vega, theta, rho })
+        Ok(Greeks {
+            delta,
+            gamma,
+            vega,
+            theta,
+            rho,
+        })
     }
 
     pub fn break_evens(&self) -> Result<Vec<BreakEven>, Error> {
         let mut knots = vec![0.0];
-        knots.extend(self.legs.iter().filter_map(|leg| leg.option.map(OptionSpec::strike)));
+        knots.extend(
+            self.legs
+                .iter()
+                .filter_map(|leg| leg.option.map(OptionSpec::strike)),
+        );
         knots.sort_by(f64::total_cmp);
         knots.dedup();
 
@@ -127,7 +143,9 @@ impl Strategy {
             if left_pnl == 0.0 {
                 let end = if right_pnl == 0.0 { right } else { left };
                 add_region(&mut regions, left, Some(end));
-            } else if right_pnl != 0.0 && left_pnl.is_sign_positive() != right_pnl.is_sign_positive() {
+            } else if right_pnl != 0.0
+                && left_pnl.is_sign_positive() != right_pnl.is_sign_positive()
+            {
                 let scale = left_pnl.abs().max(right_pnl.abs());
                 let left_weight = left_pnl.abs() / scale;
                 let right_weight = right_pnl.abs() / scale;
@@ -145,7 +163,10 @@ impl Strategy {
         let slope = finite(
             self.legs
                 .iter()
-                .filter(|leg| leg.option.is_none_or(|option| option.kind() == OptionKind::Call))
+                .filter(|leg| {
+                    leg.option
+                        .is_none_or(|option| option.kind() == OptionKind::Call)
+                })
                 .map(|leg| leg.units)
                 .sum(),
         )?;
@@ -166,7 +187,10 @@ impl Strategy {
 }
 
 fn add_region(regions: &mut Vec<BreakEven>, from: f64, through: Option<f64>) {
-    if let Some(previous) = regions.last_mut().filter(|previous| previous.through == Some(from)) {
+    if let Some(previous) = regions
+        .last_mut()
+        .filter(|previous| previous.through == Some(from))
+    {
         previous.through = through;
     } else {
         regions.push(BreakEven { from, through });

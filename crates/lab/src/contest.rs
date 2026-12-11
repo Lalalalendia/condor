@@ -59,10 +59,18 @@ pub fn entrants_from_csv(csv: &str) -> Result<Vec<Entrant>, ContestError> {
             .ok_or(ContestError::InvalidRow(index + 2))?;
         orders.push(order);
     }
-    Ok(entrants.into_iter().map(|(name, orders)| Entrant { name, orders }).collect())
+    Ok(entrants
+        .into_iter()
+        .map(|(name, orders)| Entrant { name, orders })
+        .collect())
 }
 
-fn parse_order(timestamp: &str, instrument: &str, side: &str, quantity: &str) -> Option<ScheduledOrder> {
+fn parse_order(
+    timestamp: &str,
+    instrument: &str,
+    side: &str,
+    quantity: &str,
+) -> Option<ScheduledOrder> {
     let side = match side {
         "buy" => Side::Long,
         "sell" => Side::Short,
@@ -88,14 +96,25 @@ pub fn contest(
         return Err(ContestError::TooFewEntrants);
     }
     let mut names = BTreeSet::new();
-    let timestamps: BTreeSet<_> = history.frames().iter().map(|frame| frame.timestamp).collect();
+    let timestamps: BTreeSet<_> = history
+        .frames()
+        .iter()
+        .map(|frame| frame.timestamp)
+        .collect();
     let mut standings = Vec::with_capacity(entrants.len());
     for entrant in entrants {
         validate_entrant(entrant, &mut names, &timestamps)?;
         let stats = run_entrant(history.clone(), config, &entrant.orders).map_err(|error| {
-            ContestError::Replay { name: entrant.name.clone(), error }
+            ContestError::Replay {
+                name: entrant.name.clone(),
+                error,
+            }
         })?;
-        standings.push(Standing { rank: 0, name: entrant.name.clone(), stats });
+        standings.push(Standing {
+            rank: 0,
+            name: entrant.name.clone(),
+            stats,
+        });
     }
     rank(&mut standings);
     Ok(standings)
@@ -107,9 +126,15 @@ fn validate_entrant<'a>(
     timestamps: &BTreeSet<u64>,
 ) -> Result<(), ContestError> {
     if entrant.name.trim().is_empty()
-        || entrant.name.chars().any(|character| character.is_control() || character == ',')
+        || entrant
+            .name
+            .chars()
+            .any(|character| character.is_control() || character == ',')
         || !names.insert(&entrant.name)
-        || entrant.orders.windows(2).any(|pair| pair[0].timestamp > pair[1].timestamp)
+        || entrant
+            .orders
+            .windows(2)
+            .any(|pair| pair[0].timestamp > pair[1].timestamp)
     {
         return Err(ContestError::InvalidEntrant(entrant.name.clone()));
     }
@@ -144,7 +169,10 @@ fn run_entrant(
 
 fn rank(standings: &mut [Standing]) {
     standings.sort_by(|left, right| {
-        right.stats.pnl.cmp(&left.stats.pnl)
+        right
+            .stats
+            .pnl
+            .cmp(&left.stats.pnl)
             .then(left.stats.max_drawdown.cmp(&right.stats.max_drawdown))
             .then(left.name.cmp(&right.name))
     });

@@ -15,7 +15,8 @@ use condor_engine::{BookConfig, Error, History, InstrumentSpec, Replay, ReplayEr
 use condor_ledger::Contract;
 use condor_market::Scenario;
 
-pub const DEMO_HISTORY: &str = "timestamp,instrument,price_ticks\n0,1,100\n1,1,95\n2,1,108\n3,1,93\n4,1,112\n";
+pub const DEMO_HISTORY: &str =
+    "timestamp,instrument,price_ticks\n0,1,100\n1,1,95\n2,1,108\n3,1,93\n4,1,112\n";
 
 /// Educational virtual money and liquidity settings shared by every session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +35,12 @@ impl Default for SessionConfig {
             tick_value: 100,
             margin_per_contract: 1_000,
             fee_per_contract: 10,
-            book: BookConfig { half_spread: 1, spacing: 1, levels: 3, depth: 20 },
+            book: BookConfig {
+                half_spread: 1,
+                spacing: 1,
+                levels: 3,
+                depth: 20,
+            },
         }
     }
 }
@@ -48,7 +54,13 @@ impl SessionConfig {
                 contract,
                 margin_per_contract: self.margin_per_contract,
                 fee_per_contract: self.fee_per_contract,
-                scenario: Scenario { initial, drift: 0, volatility: 0, floor: i64::MIN, ceiling: i64::MAX },
+                scenario: Scenario {
+                    initial,
+                    drift: 0,
+                    volatility: 0,
+                    floor: i64::MIN,
+                    ceiling: i64::MAX,
+                },
             };
             terminal.register(instrument, spec, self.book)?;
         }

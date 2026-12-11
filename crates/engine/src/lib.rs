@@ -1,7 +1,7 @@
 //! A reproducible, virtual-only trading session.
 mod book;
-mod history;
 mod expiry;
+mod history;
 mod journal;
 mod orders;
 mod risk;

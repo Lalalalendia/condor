@@ -112,7 +112,10 @@ impl Session {
                     stats.fills += 1;
                     stats.contracts += u128::from(fill.quantity);
                 }
-                Event::Clearing { amount } | Event::Expiration { final_vm: amount, .. } => {
+                Event::Clearing { amount }
+                | Event::Expiration {
+                    final_vm: amount, ..
+                } => {
                     stats.variation_margin += i128::from(amount);
                 }
                 Event::Delivery { cash_delta, .. } => stats.delivery_cash += i128::from(cash_delta),
@@ -124,9 +127,15 @@ impl Session {
 
     pub fn trades(&self) -> impl Iterator<Item = TradeRow> + '_ {
         let mut timestamp = self.start_time;
-        self.replay.terminal().simulator().journal().iter().filter_map(move |record| {
-            match record.event {
-                Event::HistoricalTick { timestamp: current, .. } => {
+        self.replay
+            .terminal()
+            .simulator()
+            .journal()
+            .iter()
+            .filter_map(move |record| match record.event {
+                Event::HistoricalTick {
+                    timestamp: current, ..
+                } => {
                     timestamp = current;
                     None
                 }
@@ -137,8 +146,7 @@ impl Session {
                     receipt,
                 }),
                 _ => None,
-            }
-        })
+            })
     }
 
     fn snapshot(&self) -> Result<Snapshot, ReplayError> {
@@ -148,7 +156,9 @@ impl Session {
     fn sample(&mut self) -> Result<(), ReplayError> {
         let equity = self.snapshot()?.equity;
         self.peak = self.peak.max(equity);
-        self.max_drawdown = self.max_drawdown.max(i128::from(self.peak) - i128::from(equity));
+        self.max_drawdown = self
+            .max_drawdown
+            .max(i128::from(self.peak) - i128::from(equity));
         Ok(())
     }
 }

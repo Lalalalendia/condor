@@ -22,7 +22,11 @@ const LESSONS: &[Lesson] = &[
     },
     Lesson {
         question: "В стакане продавец предлагает цену 101. Исполнится ли лимитная покупка по 100 прямо сейчас?",
-        choices: ["Да, по 101", "Да, по 100", "Нет, заявка ждёт цену 100 или ниже"],
+        choices: [
+            "Да, по 101",
+            "Да, по 100",
+            "Нет, заявка ждёт цену 100 или ниже",
+        ],
         correct: 3,
         explanation: "Лимит покупки — максимальная разрешённая цена. Текущая цена продавца выше.",
     },
@@ -61,7 +65,11 @@ pub fn learn(input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             writeln!(output, "Ответ {}. {}", lesson.correct, lesson.explanation)?;
         }
     }
-    writeln!(output, "Верно {correct}/{completed}. Всего заданий {}.", LESSONS.len())
+    writeln!(
+        output,
+        "Верно {correct}/{completed}. Всего заданий {}.",
+        LESSONS.len()
+    )
 }
 
 fn read_answer(

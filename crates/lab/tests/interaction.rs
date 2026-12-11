@@ -18,7 +18,12 @@ fn replay_commands_drive_actual_orders_and_marks() {
     let history = History::from_csv(DEMO_HISTORY).unwrap();
     let session = SessionConfig::default().build(history).unwrap();
     let mut output = Vec::new();
-    replay(session, Cursor::new("show\nbuy 1 2\nnext\nshow\nclear\nquit\n"), &mut output).unwrap();
+    replay(
+        session,
+        Cursor::new("show\nbuy 1 2\nnext\nshow\nclear\nquit\n"),
+        &mut output,
+    )
+    .unwrap();
     let output = String::from_utf8(output).unwrap();
     assert!(output.contains("Заявка 1: Filled"));
     assert!(output.contains("t=1 цены={1: 95}"));

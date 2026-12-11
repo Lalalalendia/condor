@@ -31,11 +31,15 @@ impl From<Error> for ReplayError {
 impl History {
     pub fn new(frames: Vec<Frame>) -> Result<Self, ReplayError> {
         if frames.first().is_none_or(|frame| frame.prices.is_empty())
-            || frames.windows(2).any(|pair| pair[0].timestamp >= pair[1].timestamp)
+            || frames
+                .windows(2)
+                .any(|pair| pair[0].timestamp >= pair[1].timestamp)
         {
             return Err(ReplayError::InvalidTimeline);
         }
-        Ok(Self { frames: frames.into() })
+        Ok(Self {
+            frames: frames.into(),
+        })
     }
 
     /// Fields are an integer timestamp, instrument ID, and signed tick price.
@@ -48,13 +52,22 @@ impl History {
         let mut frames: Vec<Frame> = Vec::new();
         for (index, line) in lines.enumerate() {
             let row = index + 2;
-            let (timestamp, instrument, price) = parse_row(line).ok_or(ReplayError::InvalidRow(row))?;
-            if frames.last().is_none_or(|frame| frame.timestamp != timestamp) {
-                frames.push(Frame { timestamp, prices: BTreeMap::new() });
+            let (timestamp, instrument, price) =
+                parse_row(line).ok_or(ReplayError::InvalidRow(row))?;
+            if frames
+                .last()
+                .is_none_or(|frame| frame.timestamp != timestamp)
+            {
+                frames.push(Frame {
+                    timestamp,
+                    prices: BTreeMap::new(),
+                });
             }
             let frame = frames.last_mut().ok_or(ReplayError::InvalidRow(row))?;
             match frame.prices.entry(instrument) {
-                Entry::Vacant(slot) => { slot.insert(price); }
+                Entry::Vacant(slot) => {
+                    slot.insert(price);
+                }
                 Entry::Occupied(_) => return Err(ReplayError::InvalidRow(row)),
             }
         }
@@ -71,7 +84,10 @@ fn parse_row(line: &str) -> Option<(u64, u32, i64)> {
     let timestamp = fields.next()?.parse().ok()?;
     let instrument = fields.next()?.parse().ok()?;
     let price = fields.next()?.parse().ok()?;
-    fields.next().is_none().then_some((timestamp, instrument, price))
+    fields
+        .next()
+        .is_none()
+        .then_some((timestamp, instrument, price))
 }
 
 /// An owned terminal with an immutable sequence of external marks.
@@ -88,8 +104,14 @@ impl Replay {
         if !terminal.events().is_empty() {
             return Err(Error::AlreadyStarted.into());
         }
-        terminal.simulator().check_initial_prices(&history.frames[0].prices)?;
-        Ok(Self { history, terminal, cursor: 0 })
+        terminal
+            .simulator()
+            .check_initial_prices(&history.frames[0].prices)?;
+        Ok(Self {
+            history,
+            terminal,
+            cursor: 0,
+        })
     }
 
     pub fn terminal(&self) -> &Terminal {
@@ -106,7 +128,8 @@ impl Replay {
         let Some(frame) = self.history.frames.get(self.cursor + 1) else {
             return Ok(false);
         };
-        self.terminal.advance_historical(frame.timestamp, &frame.prices)?;
+        self.terminal
+            .advance_historical(frame.timestamp, &frame.prices)?;
         self.cursor += 1;
         Ok(true)
     }

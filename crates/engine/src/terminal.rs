@@ -140,7 +140,9 @@ impl Terminal {
         timestamp: u64,
         prices: &BTreeMap<u32, i64>,
     ) -> Result<()> {
-        self.apply_tick(&BTreeMap::new(), |sim| sim.advance_historical(timestamp, prices))
+        self.apply_tick(&BTreeMap::new(), |sim| {
+            sim.advance_historical(timestamp, prices)
+        })
     }
 
     fn apply_tick(

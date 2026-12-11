@@ -1,5 +1,7 @@
 use condor_engine::History;
-use condor_lab::{DEMO_HISTORY, SessionConfig, contest, entrants_from_csv, learn, replay, strategy};
+use condor_lab::{
+    DEMO_HISTORY, SessionConfig, contest, entrants_from_csv, learn, replay, strategy,
+};
 use std::io::Write;
 use std::{env, fs, io, process::ExitCode};
 
@@ -34,17 +36,22 @@ fn run(args: &[String]) -> Result<(), String> {
     }
 }
 
-
 fn show_contest(prices: &str, orders: &str, mut output: impl Write) -> Result<(), String> {
     let prices = fs::read_to_string(prices).map_err(|error| error.to_string())?;
     let orders = fs::read_to_string(orders).map_err(|error| error.to_string())?;
     let history = History::from_csv(&prices).map_err(|error| format!("{error:?}"))?;
     let entrants = entrants_from_csv(&orders).map_err(|error| format!("{error:?}"))?;
-    let standings = contest(&history, SessionConfig::default(), &entrants).map_err(|error| format!("{error:?}"))?;
+    let standings = contest(&history, SessionConfig::default(), &entrants)
+        .map_err(|error| format!("{error:?}"))?;
     writeln!(output, "rank,name,pnl,max_drawdown,fills").map_err(|error| error.to_string())?;
     for standing in standings {
         let stats = standing.stats;
-        writeln!(output, "{},{},{},{},{}", standing.rank, standing.name, stats.pnl, stats.max_drawdown, stats.fills).map_err(|error| error.to_string())?;
+        writeln!(
+            output,
+            "{},{},{},{},{}",
+            standing.rank, standing.name, stats.pnl, stats.max_drawdown, stats.fills
+        )
+        .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

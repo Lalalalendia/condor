@@ -131,7 +131,13 @@ impl Market {
                 return Err(Error::InvalidInput);
             }
         }
-        if marks.len() != self.instruments.values().filter(|instrument| !instrument.frozen).count() {
+        if marks.len()
+            != self
+                .instruments
+                .values()
+                .filter(|instrument| !instrument.frozen)
+                .count()
+        {
             return Err(Error::InvalidInput);
         }
         Ok(())
