@@ -43,8 +43,8 @@ impl Book {
             asks: Vec::new(),
         };
         for index in 0..config.levels {
-            let distance = i128::from(config.half_spread)
-                + i128::from(config.spacing) * i128::from(index);
+            let distance =
+                i128::from(config.half_spread) + i128::from(config.spacing) * i128::from(index);
             let bid = i64::try_from(i128::from(mark) - distance).map_err(|_| Error::Overflow)?;
             let ask = i64::try_from(i128::from(mark) + distance).map_err(|_| Error::Overflow)?;
             book.bids.push(Level {
