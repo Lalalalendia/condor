@@ -78,12 +78,8 @@ impl Holding {
             }
         }
         if remaining > 0 {
-            let residual = Position::new(
-                self.contract,
-                incoming.side(),
-                remaining,
-                incoming.basis(),
-            )?;
+            let residual =
+                Position::new(self.contract, incoming.side(), remaining, incoming.basis())?;
             self.lots.push_back(residual);
         }
         narrow(realized)
