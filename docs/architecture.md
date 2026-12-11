@@ -40,4 +40,12 @@ Physical delivery uses a nonnegative reference price, integer units per contract
 
 Strike, underlying price and premium use the same price unit. Intrinsic value is the payoff evaluated at the current underlying price. Time value is premium minus current intrinsic value and may be negative for a European option when carry and discounting reduce the premium. At zero remaining time the premium equals the expiry payoff. At zero volatility it equals the discounted deterministic payoff. The lognormal models require a positive strike and nonnegative underlying price. Zero underlying uses the absorbing-zero limit. A negative underlying price requires a different model.
 
-Valuations use floating-point arithmetic without tick rounding or a contract multiplier. The existing ledger continues to settle cash in integer minor units. Option orders, premium transfers, exercise instructions and Greeks are separate stages.
+Valuations use floating-point arithmetic without tick rounding or a contract multiplier. The existing ledger continues to settle cash in integer minor units. Option orders, premium transfers and exercise instructions are separate stages.
+
+## M05B Option Greeks
+
+`OptionSpec::greeks` returns the five analytic sensitivities of the theoretical premium per underlying unit. Delta and gamma refer to the current spot price in Black–Scholes–Merton and to the futures price in Black-76. Vega and rho differentiate with respect to the decimal volatility and risk-free rate. Divide either by 100 for an approximate price change per percentage point. Theta differentiates with respect to elapsed time in years, so theta is the negative of the derivative with respect to time remaining. With a 365-day year, theta divided by 365 gives the corresponding daily approximation.
+
+Black–Scholes–Merton rho holds the spot and dividend yield constant. Black-76 rho holds the quoted futures price constant. In that case the rate enters only through the upfront-premium discount factor, so rho equals minus the remaining years times the premium for both calls and puts. See the [spot formulas](https://github.com/JordiCorbilla/Quantitative-Developer-Reference-Library/blob/main/01-options.md#black-scholes-greek-formula-reference) and [Black-76 formulas](https://drillan.github.io/quantforge/models/black76.html#greeks).
+
+The Greeks API requires positive remaining time, volatility and underlying price. It reports `UndefinedGreeks` at zero and `Overflow` if a sensitivity cannot be represented. The pricing API continues to return expiry payoffs and deterministic premiums at those boundaries.

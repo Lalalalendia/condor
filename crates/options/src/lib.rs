@@ -16,6 +16,10 @@
 use core::f64::consts::FRAC_1_SQRT_2;
 use core::fmt;
 
+mod greeks;
+
+pub use greeks::Greeks;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptionKind {
     Call,
@@ -31,10 +35,15 @@ impl OptionKind {
     }
 
     fn premium(self, underlying: f64, strike: f64, d1: f64, d2: f64) -> f64 {
-        let cdf = |value: f64| 0.5 * libm::erfc(-value * FRAC_1_SQRT_2);
         let (premium, upper_bound) = match self {
-            Self::Call => (underlying * cdf(d1) - strike * cdf(d2), underlying),
-            Self::Put => (strike * cdf(-d2) - underlying * cdf(-d1), strike),
+            Self::Call => (
+                underlying * normal_cdf(d1) - strike * normal_cdf(d2),
+                underlying,
+            ),
+            Self::Put => (
+                strike * normal_cdf(-d2) - underlying * normal_cdf(-d1),
+                strike,
+            ),
         };
         premium.clamp(self.payoff(underlying, strike), upper_bound)
     }
@@ -55,6 +64,21 @@ pub enum PricingModel {
     },
     /// Black-76 for an upfront premium on a futures option.
     Black76 { futures_price: f64 },
+}
+
+impl PricingModel {
+    fn parameters(self, inputs: Inputs) -> Result<(f64, f64), Error> {
+        let (underlying, underlying_rate) = match self {
+            Self::BlackScholes {
+                spot_price,
+                dividend_yield,
+            } => (spot_price, dividend_yield),
+            Self::Black76 { futures_price } => (futures_price, inputs.risk_free_rate),
+        };
+        validate_underlying(underlying)?;
+        inputs.validate(underlying_rate)?;
+        Ok((underlying, underlying_rate))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,6 +108,7 @@ pub enum Error {
     InvalidTime,
     InvalidVolatility,
     InvalidRate,
+    UndefinedGreeks,
     Overflow,
 }
 
@@ -95,6 +120,7 @@ impl fmt::Display for Error {
             Self::InvalidTime => "years to expiry must be finite and nonnegative",
             Self::InvalidVolatility => "volatility must be finite and nonnegative",
             Self::InvalidRate => "interest rate and dividend yield must be finite",
+            Self::UndefinedGreeks => "Greeks require positive time, volatility and underlying price",
             Self::Overflow => "option valuation exceeded the numeric range",
         };
         formatter.write_str(message)
@@ -121,26 +147,17 @@ impl OptionSpec {
 
     /// Use the current price for intrinsic value or the settlement price for expiry payoff.
     pub fn intrinsic_value(self, underlying_price: f64) -> Result<f64, Error> {
-        if !is_nonnegative(underlying_price) {
-            return Err(Error::InvalidUnderlying);
-        }
+        validate_underlying(underlying_price)?;
         Ok(self.kind.payoff(underlying_price, self.strike))
     }
 
     pub fn value(self, model: PricingModel, inputs: Inputs) -> Result<Valuation, Error> {
-        let (underlying, underlying_rate) = match model {
-            PricingModel::BlackScholes {
-                spot_price,
-                dividend_yield,
-            } => (spot_price, dividend_yield),
-            PricingModel::Black76 { futures_price } => (futures_price, inputs.risk_free_rate),
-        };
-        let intrinsic_value = self.intrinsic_value(underlying)?;
-        inputs.validate(underlying_rate)?;
+        let (underlying, underlying_rate) = model.parameters(inputs)?;
+        let intrinsic_value = self.kind.payoff(underlying, self.strike);
         let premium = if inputs.years_to_expiry == 0.0 {
             intrinsic_value
         } else {
-            self.premium(underlying, underlying_rate, inputs)?
+            PricingTerms::new(self.strike, underlying, underlying_rate, inputs)?.premium(self.kind)
         };
         Ok(Valuation {
             premium,
@@ -148,30 +165,67 @@ impl OptionSpec {
             time_value: premium - intrinsic_value,
         })
     }
+}
 
-    fn premium(self, underlying: f64, underlying_rate: f64, inputs: Inputs) -> Result<f64, Error> {
+struct NormalArguments {
+    d1: f64,
+    d2: f64,
+}
+
+struct PricingTerms {
+    discounted_underlying: f64,
+    discounted_strike: f64,
+    underlying_exponent: f64,
+    sqrt_years: f64,
+    total_volatility: f64,
+    normal_arguments: Option<NormalArguments>,
+}
+
+impl PricingTerms {
+    fn new(
+        strike: f64,
+        underlying: f64,
+        underlying_rate: f64,
+        inputs: Inputs,
+    ) -> Result<Self, Error> {
         let underlying_exponent = -underlying_rate * inputs.years_to_expiry;
         let strike_exponent = -inputs.risk_free_rate * inputs.years_to_expiry;
         let discounted_underlying = discount(underlying, underlying_exponent)?;
-        let discounted_strike = discount(self.strike, strike_exponent)?;
-        let total_volatility = inputs.volatility * inputs.years_to_expiry.sqrt();
-        if underlying == 0.0 || total_volatility == 0.0 {
-            return Ok(self.kind.payoff(discounted_underlying, discounted_strike));
-        }
-        if !total_volatility.is_finite() {
-            return Err(Error::Overflow);
-        }
-
-        let log_forward_moneyness =
-            log_ratio(underlying, self.strike) + (underlying_exponent - strike_exponent);
-        let standardized = log_forward_moneyness / total_volatility;
-        let half_volatility = total_volatility * 0.5;
-        Ok(self.kind.premium(
+        let discounted_strike = discount(strike, strike_exponent)?;
+        let sqrt_years = inputs.years_to_expiry.sqrt();
+        let total_volatility = inputs.volatility * sqrt_years;
+        let normal_arguments = if underlying == 0.0 || total_volatility == 0.0 {
+            None
+        } else {
+            if !total_volatility.is_finite() {
+                return Err(Error::Overflow);
+            }
+            let log_forward_moneyness =
+                log_ratio(underlying, strike) + (underlying_exponent - strike_exponent);
+            let standardized = log_forward_moneyness / total_volatility;
+            let half_volatility = total_volatility * 0.5;
+            Some(NormalArguments {
+                d1: standardized + half_volatility,
+                d2: standardized - half_volatility,
+            })
+        };
+        Ok(Self {
             discounted_underlying,
             discounted_strike,
-            standardized + half_volatility,
-            standardized - half_volatility,
-        ))
+            underlying_exponent,
+            sqrt_years,
+            total_volatility,
+            normal_arguments,
+        })
+    }
+
+    fn premium(&self, kind: OptionKind) -> f64 {
+        match self.normal_arguments {
+            Some(NormalArguments { d1, d2 }) => {
+                kind.premium(self.discounted_underlying, self.discounted_strike, d1, d2)
+            }
+            None => kind.payoff(self.discounted_underlying, self.discounted_strike),
+        }
     }
 }
 
@@ -192,6 +246,17 @@ impl Inputs {
 
 fn is_nonnegative(value: f64) -> bool {
     value.is_finite() && value >= 0.0
+}
+
+fn validate_underlying(price: f64) -> Result<(), Error> {
+    if !is_nonnegative(price) {
+        return Err(Error::InvalidUnderlying);
+    }
+    Ok(())
+}
+
+fn normal_cdf(value: f64) -> f64 {
+    0.5 * libm::erfc(-value * FRAC_1_SQRT_2)
 }
 
 fn log_ratio(underlying: f64, strike: f64) -> f64 {
