@@ -155,6 +155,33 @@ async function smoke() {
     assert.equal(await page.locator("#history-rows tr").count(), 5);
     assert.match(await page.locator("#history-rows").textContent(), /Ежедневный рынок.*UTC/);
 
+    await page.getByRole("link", { name: "Опционы", exact: true }).click();
+    await page.getByRole("heading", { name: "Волатильность и премия" }).waitFor();
+    const optionTurn = (turn) => page.getByText(`Шаг ${turn} из 5`, { exact: true });
+    await optionTurn(0).waitFor();
+    const initialPremium = await page.locator("#call-premium").textContent();
+    const initialFuture = await page.locator("#future").textContent();
+    await page.getByRole("button", { name: "Купить Call" }).click();
+    await optionTurn(1).waitFor();
+    assert.equal(await page.locator("#position").textContent(), "Call");
+    assert.equal(await page.locator("#future").textContent(), initialFuture);
+    assert.equal(await page.locator("#volatility").textContent(), "56%");
+    assert.notEqual(await page.locator("#call-premium").textContent(), initialPremium);
+    assert(await page.getByRole("button", { name: "Купить Put" }).isDisabled());
+    for (let turn = 2; turn <= 5; turn += 1) {
+      await page.getByRole("button", { name: "Пропустить ход" }).click();
+      await optionTurn(turn).waitFor();
+    }
+    assert.match(await page.locator("#outcome-detail").textContent(), /По Call начислено 7,00/);
+    assert.equal(await page.locator("#position").textContent(), "Без позиции");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.reload();
+    await optionTurn(5).waitFor();
+    assert(await page.locator("#option-outcome").isVisible());
+    await page.getByRole("link", { name: "Фьючерсы", exact: true }).click();
+    await turnText(0).waitFor();
+    assert.equal(await page.locator("#history-count").textContent(), "6");
+
     await page.locator("#scenario").selectOption("margin");
     await page.getByRole("button", { name: "Новый раунд" }).click();
     await page.getByRole("heading", { name: "Маржинальный стресс" }).waitFor();
@@ -177,7 +204,7 @@ async function smoke() {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     assert.deepEqual(errors, []);
-    console.log("Chrome passed tutorial, daily market, history after restart, comparison and mobile layout.");
+    console.log("Chrome passed futures and options rounds, cash expiry, saved history and mobile layout.");
   } finally {
     await browser?.close();
     await stopServer(server);
