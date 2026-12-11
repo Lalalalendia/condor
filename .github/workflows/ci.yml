@@ -27,3 +27,19 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/condor-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
           NODE_PATH="$RUNNER_TEMP/condor-browser/node_modules" node tools/game-browser-smoke.cjs
+      - name: Package Linux beta
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add --toolchain 1.85.0 x86_64-unknown-linux-musl
+          cargo +1.85.0 build --release --locked -p condor-game --target x86_64-unknown-linux-musl
+          python3 tools/package_game.py linux target/x86_64-unknown-linux-musl/release/condor-game dist
+      - name: Package Windows beta
+        if: runner.os == 'Windows'
+        run: |
+          cargo +1.85.0 build --release --locked -p condor-game
+          python tools/package_game.py windows target/release/condor-game.exe dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: condor-beta-${{ runner.os }}-x64
+          path: dist/condor-beta-*
+          if-no-files-found: error

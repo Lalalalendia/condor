@@ -95,3 +95,11 @@ Repeating a finished round from its review starts an independent account on the 
 ## M15 Fixed-strategy benchmarks
 
 A finished round includes the player's result and three independent control rounds, all reconstructed using the same mission, seed, starting cash, fees, spread, position limit and normal final closing procedure. The controls are fixed before the first price change: no trades, one long contract held until the end, and one short contract held until the end. Each row reports net P&L, maximum sampled equity drawdown, spread plus fees, and whether both mission thresholds were met. The control policies do not use future information to choose their actions. The benchmarks are calculated on demand only after the player finishes; the live round and journal are never modified. The comparison is not risk-normalized and is not an ex-post optimal strategy. It is an educational reference, not a trading recommendation.
+
+## Local beta
+
+A short tutorial uses the ordinary trading terminal and a three-turn fixed path. Its prompts describe the current situation. The daily mission uses the UTC Unix day as its deterministic input, and a running or repeated attempt retains its original day across midnight. Starting the same daily mission on the same UTC day gives independent accounts the same market.
+
+Browser history stores final summaries in one local-storage entry per completed round. A server namespace and round ID distinguish attempts across restarts. Refreshes cannot duplicate a result. Round snapshots and comparison data remain server-local for the lifetime of the process. Completed history stays in the browser's storage for the address used to open the game.
+
+GitHub CI builds Linux x64 and Windows x64 beta archives with embedded web assets and startup instructions. It extracts each archive and checks the executable from the extracted directory with no Rust tools in its PATH, then uploads it with a SHA-256 checksum.

@@ -6,14 +6,33 @@ const { once } = require("node:events");
 const { createInterface } = require("node:readline");
 const { chromium } = require("playwright-core");
 
-async function smoke() {
-  const server = spawn("./target/debug/condor-game", ["--port", "0"], {
+async function startServer(port = "0") {
+  const server = spawn("./target/debug/condor-game", ["--port", port], {
     stdio: ["ignore", "pipe", "inherit"],
   });
   const stdout = createInterface({ input: server.stdout });
-  let browser;
   try {
     const [url] = await once(stdout, "line", { signal: AbortSignal.timeout(5000) });
+    return { server, url };
+  } catch (error) {
+    server.kill();
+    throw error;
+  } finally {
+    stdout.close();
+  }
+}
+
+async function stopServer(server) {
+  if (server.exitCode !== null || server.signalCode !== null) return;
+  const exited = once(server, "exit");
+  server.kill();
+  await exited;
+}
+
+async function smoke() {
+  let { server, url } = await startServer();
+  let browser;
+  try {
     browser = await chromium.launch({ channel: "chrome", headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
@@ -27,6 +46,24 @@ async function smoke() {
         await turnText(turn).waitFor();
       }
     };
+    await page.getByRole("heading", { name: "Первый раунд" }).waitFor();
+    assert.match(await page.locator("#tutorial-guide").textContent(), /один контракт/);
+    await page.getByRole("button", { name: "Купить", exact: true }).click();
+    await page.getByText("Шаг 1 из 3", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Пропустить ход" }).click();
+    await page.getByText("Шаг 2 из 3", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Закрыть позицию" }).click();
+    await page.getByRole("heading", { name: "Цель выполнена" }).waitFor();
+    assert.equal(await page.locator("#history-count").textContent(), "1");
+
+    await page.getByRole("button", { name: "Ежедневный рынок", exact: true }).click();
+    await page.getByRole("heading", { name: "Ежедневный рынок" }).waitFor();
+    assert.match(await page.locator("#daily-period").textContent(), /UTC/);
+    await waitRound(1);
+    assert.equal(await page.locator("#history-count").textContent(), "2");
+    await page.locator("#scenario").selectOption("reversal");
+    await page.getByRole("button", { name: "Новый раунд" }).click();
+    await page.getByRole("heading", { name: "Рынок с разворотом" }).waitFor();
     await turnText(0).waitFor();
     assert(await page.locator("#outcome").isHidden());
     assert(await page.locator("#benchmarks").isHidden());
@@ -107,12 +144,22 @@ async function smoke() {
     await turnText(14).waitFor();
     assert(await page.locator("#comparison").isVisible());
 
+    assert.equal(await page.locator("#history-count").textContent(), "5");
+    const port = new URL(url).port;
+    await stopServer(server);
+    ({ server, url } = await startServer(port));
+    await page.reload();
+    await turnText(0).waitFor();
+    await page.locator(".history summary").click();
+    assert.equal(await page.locator("#history-count").textContent(), "5");
+    assert.equal(await page.locator("#history-rows tr").count(), 5);
+    assert.match(await page.locator("#history-rows").textContent(), /Ежедневный рынок.*UTC/);
+
     assert.deepEqual(errors, []);
-    console.log("Chrome passed replay comparison, mobile layout and reload.");
+    console.log("Chrome passed tutorial, daily market, history after restart, comparison and mobile layout.");
   } finally {
     await browser?.close();
-    server.kill();
-    stdout.close();
+    await stopServer(server);
   }
 }
 
