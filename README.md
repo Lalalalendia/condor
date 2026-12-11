@@ -17,3 +17,5 @@ M04A adds scenario margin shocks, maintenance checks, monitor/automatic risk pol
 M04B adds scheduled futures expiration, final cash settlement and explicit physical-delivery obligations and inventory transfers.
 
 M05A adds European call and put valuations with Black–Scholes–Merton for spot and Black-76 for futures.
+
+M05B adds analytic delta, gamma, vega, theta and rho for both valuation models.
