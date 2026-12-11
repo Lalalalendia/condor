@@ -88,7 +88,7 @@ fn local_server_serves_assets_and_runs_independent_rounds() {
     }
 
     let missions = game.json("GET", "/api/missions", None, 200);
-    assert_eq!(missions.as_array().unwrap().len(), 3);
+    assert_eq!(missions.as_array().unwrap().len(), 5);
     assert!(missions[0].get("prices").is_none());
     let first = game.json(
         "POST",
@@ -303,4 +303,42 @@ fn same_market_review_compares_finished_independent_attempts() {
         game.json("GET", &format!("/api/round/{}", current["id"]), None, 200),
         current
     );
+}
+
+#[test]
+fn daily_market_and_repeats_keep_the_original_utc_day() {
+    let game = LocalGame::start();
+    let command = json!({"mission": "daily"});
+    let first = game.json("POST", "/api/round", Some(&command), 201);
+    let second = game.json("POST", "/api/round", Some(&command), 201);
+    assert!(first["dailyDay"].is_u64());
+    assert!(first["replaySeed"].is_null());
+    assert_ne!(first["recordKey"], second["recordKey"]);
+    let first_path = format!("/api/round/{}", first["id"]);
+    let finished = wait_to_end(&game, first);
+    let other = wait_to_end(&game, second);
+    if finished["dailyDay"] == other["dailyDay"] {
+        assert_eq!(finished["samples"], other["samples"]);
+    }
+
+    let replay = game.json("POST", &format!("{first_path}/replay"), Some(&json!({})), 201);
+    assert_eq!(replay["dailyDay"], finished["dailyDay"]);
+    assert_ne!(replay["recordKey"], finished["recordKey"]);
+    let repeated = wait_to_end(&game, replay);
+    assert_eq!(repeated["samples"], finished["samples"]);
+}
+
+#[test]
+fn record_keys_distinguish_attempts_across_server_restarts() {
+    let command = json!({"mission": "tutorial"});
+    let first_server = LocalGame::start();
+    let first = first_server.json("POST", "/api/round", Some(&command), 201);
+    let path = format!("/api/round/{}", first["id"]);
+    assert_eq!(first_server.json("GET", &path, None, 200)["recordKey"], first["recordKey"]);
+    drop(first_server);
+
+    let second_server = LocalGame::start();
+    let second = second_server.json("POST", "/api/round", Some(&command), 201);
+    assert_eq!(first["id"], second["id"]);
+    assert_ne!(first["recordKey"], second["recordKey"]);
 }

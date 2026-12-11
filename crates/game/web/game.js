@@ -10,6 +10,9 @@ const tickFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
 const tradePlural = new Intl.PluralRules("ru-RU");
 const tradeNames = { one: "сделка", few: "сделки", many: "сделок", other: "сделки" };
 const sessionKey = "condor-round";
+const localDateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
+const utcDateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeZone: "UTC" });
+let historyVisible = 10;
 let state = null;
 let quantity = 1;
 let pending = false;
@@ -55,16 +58,20 @@ async function api(url, data) {
 
 function readSavedRound() {
   try {
-    const value = Number(sessionStorage.getItem(sessionKey));
-    return Number.isInteger(value) && value > 0 ? value : null;
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey));
+    if (Number.isInteger(saved) && saved > 0) return { id: saved, recordKey: null };
+    if (Number.isInteger(saved?.id) && saved.id > 0 && typeof saved.recordKey === "string") {
+      return saved;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-function saveRound(id) {
+function saveRound(round) {
   try {
-    sessionStorage.setItem(sessionKey, String(id));
+    sessionStorage.setItem(sessionKey, JSON.stringify({ id: round.id, recordKey: round.recordKey }));
   } catch {
     // The round is still playable when browser storage is disabled.
   }
@@ -73,7 +80,8 @@ function saveRound(id) {
 function applyState(round) {
   const newRound = state?.id !== round.id;
   state = round;
-  saveRound(round.id);
+  saveRound(round);
+  if (roundHistory.save(round)) renderHistory();
   makeQuantityControls(round.positionLimit);
   if (newRound) {
     element("scenario").value = round.mission.id;
@@ -173,6 +181,7 @@ function renderControls() {
   element("scenario").disabled = pending || missionList.length === 0;
   element("seed").disabled = pending || element("seed-field").hidden;
   element("replay-round").disabled = pending || !state?.debrief;
+  element("tutorial-next").disabled = pending || !state?.debrief;
   element("quantity-controls").disabled = pending || ended;
   element("chart-price").disabled = !state;
   element("chart-equity").disabled = !state;
@@ -201,6 +210,9 @@ function render() {
   const change = state.price - samples[Math.max(0, samples.length - 2)].price;
   set("mission-title", mission.name);
   set("mission-description", mission.description);
+  element("daily-period").hidden = !mission.daily;
+  if (mission.daily) set("daily-period", `Рынок на ${utcDateFormat.format(state.dailyDay * 86400000)} · UTC`);
+  renderTutorial();
   set("turn-label", `Шаг ${turn} из ${mission.turns}`);
   const timeline = element("timeline");
   timeline.max = mission.turns;
@@ -228,6 +240,51 @@ function render() {
   renderControls();
 }
 
+function renderTutorial() {
+  const guide = element("tutorial-guide");
+  guide.hidden = !state.mission.tutorial || !!state.debrief;
+  if (guide.hidden) return;
+  const hints = [
+    "Выбери один контракт и нажми «Купить». Сделка пройдёт по Ask с комиссией.",
+    "Посмотри, как новый тик изменил капитал, и пропусти ход.",
+    "Закрой позицию, чтобы зафиксировать результат по Bid. Если позиции нет, пропусти ход.",
+  ];
+  guide.textContent = hints[state.turn];
+}
+
+function renderHistory() {
+  const results = roundHistory.read();
+  element("history-count").textContent = results.length;
+  element("history-more").hidden = results.length <= historyVisible;
+  const table = element("history-rows");
+  table.replaceChildren();
+  if (results.length === 0) {
+    const cell = table.insertRow().insertCell();
+    cell.className = "empty";
+    cell.colSpan = 4;
+    cell.textContent = "Пока нет завершённых раундов.";
+    return;
+  }
+  for (const result of results.slice(0, historyVisible)) {
+    const row = table.insertRow();
+    const market = row.insertCell();
+    market.textContent = result.market;
+    if (result.day !== null || result.seed !== null) {
+      const detail = document.createElement("small");
+      detail.textContent = result.day !== null
+        ? `${utcDateFormat.format(result.day * 86400000)} UTC`
+        : `Код ${result.seed}`;
+      market.append(detail);
+    }
+    const profit = row.insertCell();
+    profit.textContent = money(result.pnl, true);
+    profit.classList.toggle("positive", result.pnl > 0);
+    profit.classList.toggle("negative", result.pnl < 0);
+    row.insertCell().textContent = money(result.drawdown);
+    row.insertCell().textContent = localDateFormat.format(result.finishedAt);
+  }
+}
+
 function renderOutcome() {
   const debrief = state.debrief;
   const outcome = element("outcome");
@@ -235,6 +292,7 @@ function renderOutcome() {
   outcome.classList.toggle("won", state.outcome === "won");
   const hasCode = Number.isInteger(state.replaySeed);
   element("replay-result").hidden = !debrief;
+  element("tutorial-next").hidden = !debrief || !state.mission.tutorial;
   element("replay-code-label").hidden = !hasCode;
   if (hasCode) set("replay-code", String(state.replaySeed));
   if (!debrief) return;
@@ -459,6 +517,16 @@ element("start-round").addEventListener("submit", (event) => {
   handle(() => start(element("scenario").value, selectedSeed()));
 });
 element("scenario").addEventListener("change", updateSeedField);
+element("tutorial-next").addEventListener("click", () => handle(() => start("daily")));
+element("history-more").addEventListener("click", () => {
+  historyVisible += 10;
+  renderHistory();
+});
+window.addEventListener("storage", (event) => {
+  if (roundHistory.tracks(event)) renderHistory();
+});
+renderHistory();
+
 element("replay-round").addEventListener("click", () => {
   if (state?.debrief) {
     handle(async () => enterRound(await api(`/api/round/${state.id}/replay`, {})));
@@ -494,11 +562,15 @@ handle(async () => {
   const saved = readSavedRound();
   if (saved) {
     try {
-      applyState(await api(`/api/round/${saved}`));
-      return;
+      const restored = await api(`/api/round/${saved.id}`);
+      if (saved.recordKey === null || saved.recordKey === restored.recordKey) {
+        applyState(restored);
+        return;
+      }
     } catch (error) {
       if (error.code !== "round") throw error;
     }
   }
-  await start(missionList[0].id);
+  const tutorial = missionList.find((mission) => mission.tutorial);
+  await start(roundHistory.read().length === 0 && tutorial ? tutorial.id : missionList[0].id);
 });

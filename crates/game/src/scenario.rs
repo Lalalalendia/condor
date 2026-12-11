@@ -23,6 +23,7 @@ pub struct Mission {
 enum PriceSeries {
     Fixed(&'static [i64]),
     Generated,
+    Daily,
 }
 
 #[derive(Serialize)]
@@ -35,6 +36,8 @@ pub struct MissionInfo {
     pub drawdown: i64,
     pub turns: usize,
     pub supports_replay: bool,
+    pub tutorial: bool,
+    pub daily: bool,
 }
 
 pub const MISSIONS: &[Mission] = &[
@@ -66,6 +69,23 @@ pub const MISSIONS: &[Mission] = &[
         drawdown: 4_000,
         series: PriceSeries::Generated,
     },
+    Mission {
+        id: "tutorial",
+        name: "Первый раунд",
+        description: "Три хода, чтобы открыть позицию, увидеть изменение капитала и закрыть сделку.",
+        target: 200,
+        drawdown: 500,
+        series: PriceSeries::Fixed(&[100, 102, 105, 104]),
+    },
+    Mission {
+        id: "daily",
+        name: "Ежедневный рынок",
+        description: "Одна траектория для всех игроков в течение суток по UTC.",
+        target: 2_500,
+        drawdown: 4_000,
+        series: PriceSeries::Daily,
+    },
+
 ];
 
 impl Mission {
@@ -78,9 +98,11 @@ impl Mission {
             drawdown: self.drawdown,
             turns: match self.series {
                 PriceSeries::Fixed(prices) => prices.len() - 1,
-                PriceSeries::Generated => GENERATED_TURNS,
+                PriceSeries::Generated | PriceSeries::Daily => GENERATED_TURNS,
             },
             supports_replay: self.supports_replay(),
+            tutorial: self.id == "tutorial",
+            daily: self.is_daily(),
         }
     }
 
@@ -88,12 +110,17 @@ impl Mission {
         matches!(self.series, PriceSeries::Generated)
     }
 
+    pub fn is_daily(&self) -> bool {
+        matches!(self.series, PriceSeries::Daily)
+    }
+
     pub fn history(&self, seed: u32) -> Result<History, ReplayError> {
         let generated;
         let prices = match self.series {
             PriceSeries::Fixed(prices) => prices,
-            PriceSeries::Generated => {
-                generated = generated_prices(seed)?;
+            PriceSeries::Generated | PriceSeries::Daily => {
+                let key = if self.is_daily() { crate::day::market_seed(seed) } else { seed };
+                generated = generated_prices(key)?;
                 &generated
             }
         };

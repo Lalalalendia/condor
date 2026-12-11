@@ -39,3 +39,9 @@ M12 shows the profit and drawdown decisions, execution costs and worst drawdown 
 M13 adds the variable market mission. Each new round generates a price path. Use the code shown after finishing to repeat that market or share the challenge.
 
 M14 compares two attempts on the same market. Repeat a completed round from its review to compare P&L, drawdown and costs and overlay both equity curves.
+
+## Local beta
+
+The browser opens with a three-turn tutorial for a new player. The daily market is shared by date in UTC, and the browser keeps a history of completed rounds.
+
+Download the Linux x64 or Windows x64 archive from a successful GitHub Actions run. Unpack it, launch the executable and open the local address it prints. Each archive contains `START.txt`; its SHA-256 file is included in the Actions artifact.

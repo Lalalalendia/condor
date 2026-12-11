@@ -91,3 +91,11 @@ The variable mission generates a 14-step futures history from a 32-bit round cod
 ## M14 Compare attempts
 
 Repeating a finished round from its review starts an independent account on the same scenario and price path. The server attaches the source attempt's equity samples and its final net P&L, maximum drawdown and total spread plus commissions. It includes the comparison in the response after the repeat finishes. The quote path and execution rules are shared by both attempts, while each attempt uses only its own actions, fills and ledger. A manually entered code still starts an independent round. Browser refresh restores the comparison while the local server is running.
+
+## Local beta
+
+A short tutorial uses the ordinary trading terminal and a three-turn fixed path. Its prompts describe the current situation. The daily mission uses the UTC Unix day as its deterministic input, and a running or repeated attempt retains its original day across midnight. Starting the same daily mission on the same UTC day gives independent accounts the same market.
+
+Browser history stores final summaries in one local-storage entry per completed round. A server namespace and round ID distinguish attempts across restarts. Refreshes cannot duplicate a result. Round snapshots and comparison data remain server-local for the lifetime of the process. Completed history stays in the browser's storage for the address used to open the game.
+
+GitHub CI builds Linux x64 and Windows x64 beta archives with embedded web assets and startup instructions. It extracts each archive and checks the executable from the extracted directory with no Rust tools in its PATH, then uploads it with a SHA-256 checksum.

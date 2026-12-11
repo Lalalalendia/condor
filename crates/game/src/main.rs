@@ -1,3 +1,4 @@
+mod day;
 mod debrief;
 mod http;
 mod round;

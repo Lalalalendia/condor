@@ -8,6 +8,7 @@ use condor_ledger::Side;
 use serde::{Deserialize, Serialize};
 
 mod comparison;
+mod identity;
 
 use comparison::{Comparison, PreviousAttempt};
 
@@ -99,6 +100,8 @@ pub struct View<'a> {
     debrief: Option<Debrief>,
     replay_seed: Option<u32>,
     comparison: Option<Comparison<'a>>,
+    #[serde(flatten)]
+    identity: identity::Identity,
 }
 
 #[derive(Clone)]
@@ -209,6 +212,7 @@ impl Round {
             debrief,
             replay_seed: (self.finished() && self.mission.supports_replay()).then_some(self.seed),
             comparison,
+            identity: self.identity(),
         })
     }
 

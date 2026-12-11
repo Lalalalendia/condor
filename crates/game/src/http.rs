@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{Cursor, Read};
 use std::net::SocketAddr;
+use std::time::SystemTime;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 type Reply = Response<Cursor<Vec<u8>>>;
@@ -67,6 +68,10 @@ impl App {
                 "text/javascript; charset=utf-8",
                 include_bytes!("../web/game.js"),
             )),
+            (Method::Get, ["", "round-history.js"]) => Ok(asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/round-history.js"),
+            )),
             (Method::Get, ["", "favicon.ico"]) => Ok(reply(204, "image/x-icon", Vec::new())),
             (Method::Get, ["", "api", "missions"]) => {
                 let missions: Vec<_> = MISSIONS.iter().map(|mission| mission.info()).collect();
@@ -102,6 +107,9 @@ impl App {
         let seed = match (mission.supports_replay(), command.seed) {
             (true, Some(seed)) => seed,
             (true, None) => self.seeds.hash_one(id) as u32,
+            (false, None) if mission.is_daily() => {
+                crate::day::day_at(SystemTime::now()).ok_or_else(Failure::server)?
+            }
             (false, None) => 0,
             (false, Some(_)) => {
                 return Err(Failure::new(

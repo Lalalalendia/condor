@@ -8,6 +8,7 @@
   <title>CONDOR · Торговый раунд</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/game.css">
+  <script src="/round-history.js" defer></script>
   <script src="/game.js" defer></script>
 </head>
 <body>
@@ -29,6 +30,7 @@
         <p class="eyebrow">Сценарий</p>
         <h1 id="mission-title">Торговый раунд</h1>
         <p id="mission-description">Подключение к локальному рынку…</p>
+        <p id="daily-period" class="daily-period" hidden></p>
       </div>
       <form class="scenario-picker" id="start-round">
         <label for="scenario">Сменить сценарий</label>
@@ -88,6 +90,7 @@
           <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
           <div><dt>Гарантийное обеспечение</dt><dd id="collateral">—</dd></div>
         </dl>
+        <p id="tutorial-guide" class="tutorial-guide" aria-live="polite" hidden></p>
         <fieldset class="order-size" id="quantity-controls" disabled>
           <legend>Количество контрактов</legend>
           <div id="quantity-options" class="quantity-options"></div>
@@ -111,6 +114,7 @@
         <div id="replay-result" class="replay-result" hidden>
           <span id="replay-code-label" hidden>Код повтора <code id="replay-code"></code></span>
           <button type="button" class="button button-outline" id="replay-round" disabled>Повторить рынок</button>
+          <button type="button" class="button button-buy" id="tutorial-next" hidden disabled>Ежедневный рынок</button>
         </div>
       </div>
       <div class="debrief">
@@ -169,6 +173,17 @@
         </table>
       </div>
     </section>
+
+    <details class="panel history">
+      <summary>История раундов <span id="history-count">0</span></summary>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Рынок</th><th scope="col">Результат</th><th scope="col">Просадка</th><th scope="col">Дата</th></tr></thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+      </div>
+      <button type="button" class="button button-outline" id="history-more" hidden>Показать ещё</button>
+    </details>
 
     <details class="rules">
       <summary>Правила раунда</summary>
