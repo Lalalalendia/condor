@@ -38,7 +38,8 @@ impl From<Drawdown> for DrawdownView {
 impl Debrief {
     pub fn build(session: &Session, stats: Stats, mission: &Mission) -> Result<Self, RoundError> {
         let spread_cost = session.trades().try_fold(0_i128, |cost, trade| {
-            cost.checked_add(execution_cost(trade.fill)?).ok_or(RoundError::Engine)
+            cost.checked_add(execution_cost(trade.fill)?)
+                .ok_or(RoundError::Engine)
         })?;
         let pnl_before_costs = stats
             .pnl

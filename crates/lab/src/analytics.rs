@@ -70,7 +70,10 @@ impl Session {
             replay,
             start_time,
             initial_equity: equity,
-            peak: EquityPoint { timestamp: start_time, equity },
+            peak: EquityPoint {
+                timestamp: start_time,
+                equity,
+            },
             worst_drawdown: None,
         })
     }
@@ -186,7 +189,10 @@ impl Session {
         if point.equity > self.peak.equity {
             self.peak = point;
         }
-        let drawdown = Drawdown { peak: self.peak, trough: point };
+        let drawdown = Drawdown {
+            peak: self.peak,
+            trough: point,
+        };
         if drawdown.amount() > self.worst_drawdown.map_or(0, Drawdown::amount) {
             self.worst_drawdown = Some(drawdown);
         }
