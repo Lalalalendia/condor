@@ -695,7 +695,7 @@ fn premium_attribution_reconciles_every_observed_frame() {
 }
 
 #[test]
-fn straddle_cost_marks_and_expiry_reconcile_both_legs() {
+fn straddle_cost_and_marks_reconcile_both_legs() {
     let game = LocalGame::start();
     let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
     let cash = first["cash"].as_i64().unwrap();
@@ -738,7 +738,17 @@ fn straddle_cost_marks_and_expiry_reconcile_both_legs() {
     );
     let path = format!("/api/options/round/{}", opened["id"]);
     assert_eq!(game.json("GET", &path, None, 200), opened);
+}
 
+#[test]
+fn straddle_expiry_pays_both_legs_once() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let cash = first["cash"].as_i64().unwrap();
+    let cost = first["straddle"]["cost"].as_i64().unwrap();
+    let fee = first["feePerTrade"].as_i64().unwrap();
+    let opened = option_turn(&game, &first, "buyStraddle", 200);
+    let path = format!("/api/options/round/{}", opened["id"]);
     let expired = finish_option(&game, opened);
     assert_eq!(expired["position"], Value::Null);
     assert_eq!(expired["cash"], cash - cost + 700);
