@@ -132,8 +132,26 @@ impl Terminal {
         shocks: &BTreeMap<u32, i64>,
         margins: &BTreeMap<u32, i64>,
     ) -> Result<()> {
+        self.apply_tick(margins, |sim| sim.advance(shocks))
+    }
+
+    pub(crate) fn advance_historical(
+        &mut self,
+        timestamp: u64,
+        prices: &BTreeMap<u32, i64>,
+    ) -> Result<()> {
+        self.apply_tick(&BTreeMap::new(), |sim| {
+            sim.advance_historical(timestamp, prices)
+        })
+    }
+
+    fn apply_tick(
+        &mut self,
+        margins: &BTreeMap<u32, i64>,
+        advance: impl FnOnce(&mut Simulator) -> Result<()>,
+    ) -> Result<()> {
         let mut next = self.clone();
-        next.sim.advance(shocks)?;
+        advance(&mut next.sim)?;
         for (&id, &margin) in margins {
             next.sim.set_margin(id, margin)?;
         }

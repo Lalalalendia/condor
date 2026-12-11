@@ -49,3 +49,25 @@ Valuations use floating-point arithmetic without tick rounding or a contract mul
 Black–Scholes–Merton rho holds the spot and dividend yield constant. Black-76 rho holds the quoted futures price constant. In that case the rate enters only through the upfront-premium discount factor, so rho equals minus the remaining years times the premium for both calls and puts. See the [spot formulas](https://github.com/JordiCorbilla/Quantitative-Developer-Reference-Library/blob/main/01-options.md#black-scholes-greek-formula-reference) and [Black-76 formulas](https://drillan.github.io/quantforge/models/black76.html#greeks).
 
 The Greeks API requires positive remaining time, volatility and underlying price. It reports `UndefinedGreeks` at zero and `Overflow` if a sensitivity cannot be represented. The pricing API continues to return expiry payoffs and deterministic premiums at those boundaries.
+
+## M06 Strategy builder
+
+A strategy accepts signed option or linear legs, entry premiums or prices, and a multiplier per contract. Options share one underlying and expiration. It calculates net option debit, theoretical marked and expiry P&L, and quantity-weighted Greeks. Expiry P&L is piecewise linear over nonnegative underlying prices. Break-even output includes isolated prices and zero-P&L intervals, including unbounded intervals. These scenarios do not submit orders or settle cash. Amounts use the price currency, based on the units supplied by the caller.
+
+## M07 Historical futures replay
+
+A CSV stream uses the header `timestamp,instrument,price_ticks`; each timestamp is one atomic frame. The first frame supplies the registered starting prices. Later frames supply exactly one price for each active instrument, within the configured scenario bounds. Timestamps are strictly increasing between frames, and prices are signed integer ticks. The replay clock advances by one step per frame irrespective of timestamp gaps. Contract schedules remain virtual step schedules.
+
+Historical frames replace the mark generator, while the terminal retains its configured synthetic liquidity, fills, margin, expiry, and fee rules. A failed frame rolls back the cursor and terminal. Input data is supplied by the caller, with no external market-data feed or exchange execution assumptions.
+
+## M08 Offline learning
+
+The lab runs a short interactive course on futures P&L, clearing, limit orders, option payoff and delta. The local terminal also accepts market, limit and stop-market orders against a demo timeline or a CSV file. Its inputs are deterministic and the console never calls a network service. The strategy command evaluates a multi-leg expiry scenario without requiring a replay session.
+
+## M09 Trading analytics
+
+The lab reports net equity P&L, cash, unrealized P&L, fees, realized P&L on fills, clearing and expiry variation margin, and delivery cash. Counts distinguish individual executions and contracts filled. Equity drawdown is the largest drop from a previous sampled peak. Sampling occurs at the initial frame and after each accepted operation or historical frame, after any orders in that operation have been processed. The journal is also available as CSV rows with execution timestamps, prices, quantities, fees, and realized P&L. Money is reported in integer minor units throughout.
+
+## M10 Offline competitions
+
+A competition replays the same history and initial settings for each named entrant in a separate account. An entrant's orders execute in timestamp and input order against that account's synthetic book. Scores use final marked equity P&L, then lower maximum equity drawdown. Entrants with equal scores share a place. Input files are local and results are reproducible. The competition mode trusts the entered order tapes and operates on a known dataset. It provides no live matchmaking, hidden prices, or anti-cheat guarantees.

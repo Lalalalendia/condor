@@ -1,6 +1,7 @@
 //! A reproducible, virtual-only trading session.
 mod book;
 mod expiry;
+mod history;
 mod journal;
 mod orders;
 mod risk;
@@ -9,6 +10,7 @@ mod terminal;
 
 pub use book::{Book, BookConfig, Level};
 pub use expiry::{Delivery, DeliveryStatus, ExpiryReceipt, ExpirySpec, SettlementKind};
+pub use history::{Frame, History, Replay, ReplayError};
 pub use journal::{Event, Record};
 pub use orders::{Order, OrderEvent, OrderKind, OrderStatus};
 pub use risk::{LiquidationMode, RiskEvent, RiskPolicy, RiskReport, RiskStatus};

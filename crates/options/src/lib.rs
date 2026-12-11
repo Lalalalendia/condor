@@ -17,8 +17,10 @@ use core::f64::consts::FRAC_1_SQRT_2;
 use core::fmt;
 
 mod greeks;
+mod strategy;
 
 pub use greeks::Greeks;
+pub use strategy::{BreakEven, Leg, Strategy};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptionKind {
@@ -103,6 +105,7 @@ pub struct Valuation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
+    InvalidLeg,
     InvalidStrike,
     InvalidUnderlying,
     InvalidTime,
@@ -115,6 +118,9 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
+            Self::InvalidLeg => {
+                "strategy requires legs with valid entries, quantities and multipliers"
+            }
             Self::InvalidStrike => "strike must be finite and positive",
             Self::InvalidUnderlying => "underlying price must be finite and nonnegative",
             Self::InvalidTime => "years to expiry must be finite and nonnegative",
