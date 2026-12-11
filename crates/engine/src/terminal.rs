@@ -146,11 +146,10 @@ impl Terminal {
 
     fn execute(&mut self, order: &mut Order) -> Result<()> {
         while order.remaining > 0 {
-            let Some(quote) = self.book(order.instrument)?.quote(
-                order.side,
-                order.limit(),
-                order.remaining,
-            ) else {
+            let Some(quote) =
+                self.book(order.instrument)?
+                    .quote(order.side, order.limit(), order.remaining)
+            else {
                 break;
             };
             if !self.execute_level(order, quote)? {
@@ -161,12 +160,9 @@ impl Terminal {
     }
 
     fn execute_level(&mut self, order: &mut Order, quote: Quote) -> Result<bool> {
-        let result = self.sim.execute_at(
-            order.instrument,
-            order.side,
-            quote.quantity,
-            quote.price,
-        );
+        let result = self
+            .sim
+            .execute_at(order.instrument, order.side, quote.quantity, quote.price);
         let receipt = match result {
             Ok(receipt) => receipt,
             Err(Error::Ledger(condor_ledger::Error::InsufficientCollateral)) => {
