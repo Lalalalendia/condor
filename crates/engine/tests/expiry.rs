@@ -49,12 +49,16 @@ fn terminal(cash: i64, step: u64, kind: SettlementKind) -> Terminal {
 }
 
 fn buy(t: &mut Terminal, id: u32, quantity: u32) {
-    let order = t.submit(id, Side::Long, OrderKind::Market, quantity).unwrap();
+    let order = t
+        .submit(id, Side::Long, OrderKind::Market, quantity)
+        .unwrap();
     assert_eq!(order.status, OrderStatus::Filled);
 }
 
 fn sell(t: &mut Terminal, id: u32, quantity: u32) {
-    let order = t.submit(id, Side::Short, OrderKind::Market, quantity).unwrap();
+    let order = t
+        .submit(id, Side::Short, OrderKind::Market, quantity)
+        .unwrap();
     assert_eq!(order.status, OrderStatus::Filled);
 }
 
@@ -271,7 +275,13 @@ fn configuration_validates_inputs_and_freezes_after_start() {
         units_per_contract: 0,
     };
     assert_eq!(
-        t.configure_expiry(1, ExpirySpec { step: 1, kind: zero }),
+        t.configure_expiry(
+            1,
+            ExpirySpec {
+                step: 1,
+                kind: zero
+            }
+        ),
         Err(Error::InvalidInput)
     );
     buy(&mut t, 1, 1);
@@ -310,8 +320,9 @@ fn expiry_precedes_liquidation_at_final_tick() {
     t.advance(&BTreeMap::from([(1, -20)])).unwrap();
     assert_eq!(t.settlement(1).unwrap().final_vm, -2_100);
     assert_eq!(t.simulator().snapshot().unwrap().cash, -110);
-    assert!(!t.risk_events().iter().any(|event| matches!(
-        event,
-        RiskEvent::LiquidationFill { .. }
-    )));
+    assert!(
+        !t.risk_events()
+            .iter()
+            .any(|event| matches!(event, RiskEvent::LiquidationFill { .. }))
+    );
 }

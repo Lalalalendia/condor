@@ -131,7 +131,10 @@ impl Terminal {
             .collect();
         for (id, mut delivery) in pending {
             delivery.status = self.try_delivery(id, delivery)?;
-            let receipt = self.settlements.get_mut(&id).ok_or(Error::UnknownInstrument)?;
+            let receipt = self
+                .settlements
+                .get_mut(&id)
+                .ok_or(Error::UnknownInstrument)?;
             receipt.delivery = Some(delivery);
         }
         if self.has_pending_delivery() {
