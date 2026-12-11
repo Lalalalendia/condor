@@ -1,8 +1,10 @@
 use crate::book::Quote;
 use crate::{Book, BookConfig, Error, InstrumentSpec, Order, OrderEvent, OrderKind, OrderStatus};
-use crate::{Result, Simulator};
+use crate::{Result, RiskEvent, RiskPolicy, Simulator};
 use condor_ledger::Side;
 use std::collections::BTreeMap;
+
+mod risk_control;
 
 /// Small, single-user educational execution model. No real exchange connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +15,9 @@ pub struct Terminal {
     orders: BTreeMap<u64, Order>,
     events: Vec<OrderEvent>,
     next_id: u64,
+    risk_policy: Option<RiskPolicy>,
+    risk_events: Vec<RiskEvent>,
+    liquidating: bool,
 }
 
 impl Terminal {
@@ -24,6 +29,9 @@ impl Terminal {
             orders: BTreeMap::new(),
             events: Vec::new(),
             next_id: 0,
+            risk_policy: None,
+            risk_events: Vec::new(),
+            liquidating: false,
         })
     }
 
@@ -61,6 +69,9 @@ impl Terminal {
         kind: OrderKind,
         quantity: u32,
     ) -> Result<Order> {
+        if self.liquidating {
+            return Err(Error::LiquidationActive);
+        }
         if quantity == 0 {
             return Err(Error::InvalidInput);
         }
@@ -80,6 +91,7 @@ impl Terminal {
         next.orders.insert(id, order);
         next.events.push(OrderEvent::Submitted(order));
         next.process(id)?;
+        next.reconcile_risk()?;
         let result = next.order(id).ok_or(Error::UnknownOrder)?;
         *self = next;
         Ok(result)
@@ -98,12 +110,25 @@ impl Terminal {
 
     /// Rebuild external liquidity once, then process resting orders by arrival ID.
     pub fn advance(&mut self, shocks: &BTreeMap<u32, i64>) -> Result<()> {
+        self.advance_with_margins(shocks, &BTreeMap::new())
+    }
+
+    /// Apply simultaneous price and margin shocks before evaluating resting orders.
+    pub fn advance_with_margins(
+        &mut self,
+        shocks: &BTreeMap<u32, i64>,
+        margins: &BTreeMap<u32, i64>,
+    ) -> Result<()> {
         let mut next = self.clone();
         next.sim.advance(shocks)?;
         for (&id, &config) in &next.configs {
             let book = Book::new(next.sim.price(id)?, config)?;
             next.books.insert(id, book);
         }
+        for (&id, &margin) in margins {
+            next.sim.set_margin(id, margin)?;
+        }
+        next.reconcile_risk()?;
         let working: Vec<u64> = next
             .orders
             .values()
@@ -111,7 +136,13 @@ impl Terminal {
             .map(|order| order.id)
             .collect();
         for id in working {
-            next.process(id)?;
+            if next
+                .order(id)
+                .is_some_and(|o| o.status == OrderStatus::Working)
+            {
+                next.process(id)?;
+                next.reconcile_risk()?;
+            }
         }
         *self = next;
         Ok(())

@@ -2,12 +2,14 @@
 mod book;
 mod journal;
 mod orders;
+mod risk;
 mod simulator;
 mod terminal;
 
 pub use book::{Book, BookConfig, Level};
 pub use journal::{Event, Record};
 pub use orders::{Order, OrderEvent, OrderKind, OrderStatus};
+pub use risk::{LiquidationMode, RiskEvent, RiskPolicy, RiskReport, RiskStatus};
 pub use simulator::{InstrumentSpec, Simulator};
 pub use terminal::Terminal;
 
@@ -21,6 +23,7 @@ pub enum Error {
     Overflow,
     UnknownOrder,
     OrderNotWorking,
+    LiquidationActive,
 }
 
 impl From<condor_ledger::Error> for Error {
