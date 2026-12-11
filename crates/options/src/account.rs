@@ -128,11 +128,19 @@ impl OptionAccount {
     }
 
     pub fn position(&self, id: u32) -> Result<i32> {
-        Ok(self.series.get(&id).ok_or(AccountError::UnknownSeries)?.quantity)
+        Ok(self
+            .series
+            .get(&id)
+            .ok_or(AccountError::UnknownSeries)?
+            .quantity)
     }
 
     pub fn is_expired(&self, id: u32) -> Result<bool> {
-        Ok(self.series.get(&id).ok_or(AccountError::UnknownSeries)?.expired)
+        Ok(self
+            .series
+            .get(&id)
+            .ok_or(AccountError::UnknownSeries)?
+            .expired)
     }
 
     pub fn journal(&self) -> &[AccountRecord] {
@@ -145,11 +153,17 @@ impl OptionAccount {
         let mut positions = 0;
         for series in self.series.values().filter(|s| s.quantity != 0) {
             value = value
-                .checked_add(amount(series.quantity, series.mark, series.spec.tick_value)?)
+                .checked_add(amount(
+                    series.quantity,
+                    series.mark,
+                    series.spec.tick_value,
+                )?)
                 .ok_or(AccountError::Overflow)?;
             if series.quantity < 0 {
                 collateral = collateral
-                    .checked_add(-i128::from(series.quantity) * i128::from(series.spec.short_margin))
+                    .checked_add(
+                        -i128::from(series.quantity) * i128::from(series.spec.short_margin),
+                    )
                     .ok_or(AccountError::Overflow)?;
             }
             positions += 1;
@@ -163,7 +177,11 @@ impl OptionAccount {
             equity: narrow(equity)?,
             collateral: narrow(collateral)?,
             free_cash: narrow(i128::from(self.cash) - collateral)?,
-            free_equity: narrow(equity.checked_sub(collateral).ok_or(AccountError::Overflow)?)?,
+            free_equity: narrow(
+                equity
+                    .checked_sub(collateral)
+                    .ok_or(AccountError::Overflow)?,
+            )?,
             positions,
         })
     }
@@ -183,9 +201,8 @@ impl OptionAccount {
                 .ok_or(AccountError::Overflow)
                 .and_then(narrow)?;
             series.quantity = remaining;
-            next.cash = narrow(
-                i128::from(next.cash) + i128::from(premium_cash) - i128::from(fill.fee),
-            )?;
+            next.cash =
+                narrow(i128::from(next.cash) + i128::from(premium_cash) - i128::from(fill.fee))?;
             let snapshot = next.snapshot()?;
             let reducing = previous != 0
                 && (remaining == 0 || remaining.signum() == previous.signum())
@@ -258,7 +275,10 @@ impl OptionAccount {
     }
 
     fn active_mut(&mut self, id: u32) -> Result<&mut Series> {
-        let series = self.series.get_mut(&id).ok_or(AccountError::UnknownSeries)?;
+        let series = self
+            .series
+            .get_mut(&id)
+            .ok_or(AccountError::UnknownSeries)?;
         if series.expired {
             return Err(AccountError::ExpiredSeries);
         }

@@ -1,4 +1,6 @@
-use condor_options::{AccountError, AccountEvent, OptionAccount, OptionFill, OptionKind, SeriesSpec};
+use condor_options::{
+    AccountError, AccountEvent, OptionAccount, OptionFill, OptionKind, SeriesSpec,
+};
 
 fn spec(kind: OptionKind) -> SeriesSpec {
     SeriesSpec {
@@ -159,9 +161,15 @@ fn stale_and_expired_events_leave_state_and_journal_unchanged() {
     let before = account.clone();
     assert_eq!(account.settle(2, 1, 100), Err(AccountError::StaleEvent));
     assert_eq!(account.settle(3, 1, 100), Err(AccountError::ExpiredSeries));
-    assert_eq!(account.trade(3, fill(1, 5, 0)), Err(AccountError::ExpiredSeries));
+    assert_eq!(
+        account.trade(3, fill(1, 5, 0)),
+        Err(AccountError::ExpiredSeries)
+    );
     assert_eq!(account, before);
-    assert!(matches!(account.journal()[1].event, AccountEvent::Settlement(_)));
+    assert!(matches!(
+        account.journal()[1].event,
+        AccountEvent::Settlement(_)
+    ));
 }
 
 #[test]
@@ -178,7 +186,10 @@ fn invalid_inputs_and_overflow_are_atomic() {
     let before = account.clone();
     assert_eq!(account.revalue(2, 1, 1, 0), Err(AccountError::Overflow));
     assert_eq!(account.settle(2, 1, 102), Err(AccountError::Overflow));
-    assert_eq!(account.trade(2, fill(0, 0, 0)), Err(AccountError::InvalidInput));
+    assert_eq!(
+        account.trade(2, fill(0, 0, 0)),
+        Err(AccountError::InvalidInput)
+    );
     assert_eq!(account, before);
 }
 
