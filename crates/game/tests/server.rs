@@ -1,0 +1,119 @@
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
+
+struct LocalGame {
+    process: Child,
+    address: String,
+}
+
+impl LocalGame {
+    fn start() -> Self {
+        let process = Command::new(env!("CARGO_BIN_EXE_condor-game"))
+            .args(["--port", "0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut game = Self {
+            process,
+            address: String::new(),
+        };
+        let mut stdout = BufReader::new(game.process.stdout.take().unwrap());
+        stdout.read_line(&mut game.address).unwrap();
+        game.address = game
+            .address
+            .trim()
+            .strip_prefix("http://")
+            .unwrap()
+            .to_owned();
+        assert!(game.address.starts_with("127.0.0.1:"));
+        game
+    }
+
+    fn request(&self, method: &str, path: &str, body: Option<&Value>) -> (u16, String) {
+        let mut socket = TcpStream::connect(&self.address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let body = body.map(Value::to_string).unwrap_or_default();
+        write!(
+            socket,
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            self.address,
+            body.len(),
+        )
+        .unwrap();
+        let mut text = String::new();
+        socket.read_to_string(&mut text).unwrap();
+        let (headers, response) = text.split_once("\r\n\r\n").unwrap();
+        let status = headers
+            .lines()
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap()
+            .parse()
+            .unwrap();
+        (status, response.to_owned())
+    }
+
+    fn json(&self, method: &str, path: &str, body: Option<&Value>, status: u16) -> Value {
+        let (actual, response) = self.request(method, path, body);
+        assert_eq!(actual, status, "{response}");
+        serde_json::from_str(&response).unwrap()
+    }
+}
+
+impl Drop for LocalGame {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+#[test]
+fn local_server_serves_assets_and_runs_independent_rounds() {
+    let game = LocalGame::start();
+    for (path, expected) in [
+        ("/", "id=\"chart\""),
+        ("/game.css", ".play-layout"),
+        ("/game.js", "async function play"),
+    ] {
+        let (status, asset) = game.request("GET", path, None);
+        assert_eq!(status, 200);
+        assert!(asset.contains(expected), "{path}");
+    }
+
+    let missions = game.json("GET", "/api/missions", None, 200);
+    assert_eq!(missions.as_array().unwrap().len(), 2);
+    assert!(missions[0].get("prices").is_none());
+    let first = game.json(
+        "POST",
+        "/api/round",
+        Some(&json!({"mission": "reversal"})),
+        201,
+    );
+    let other = game.json(
+        "POST",
+        "/api/round",
+        Some(&json!({"mission": "breakout"})),
+        201,
+    );
+    assert_ne!(first["id"], other["id"]);
+    assert_eq!(first["samples"].as_array().unwrap().len(), 1);
+    let turn = format!("/api/round/{}/turn", first["id"]);
+    let command = json!({"turn": 0, "action": "buy", "quantity": 2});
+    let next = game.json("POST", &turn, Some(&command), 200);
+    assert_eq!(next["turn"], 1);
+    assert_eq!(next["pnl"], 340);
+    assert_eq!(next["trades"][0]["price"], 101);
+    assert_eq!(
+        game.json("POST", &turn, Some(&command), 409)["code"],
+        "staleTurn"
+    );
+    let other_url = format!("/api/round/{}", other["id"]);
+    assert_eq!(game.json("GET", &other_url, None, 200), other);
+}
