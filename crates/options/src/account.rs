@@ -178,11 +178,10 @@ impl OptionAccount {
             let remaining = previous
                 .checked_add(fill.quantity)
                 .ok_or(AccountError::Overflow)?;
-            let premium_cash = narrow(-amount(
-                fill.quantity,
-                fill.price,
-                series.spec.tick_value,
-            )?)?;
+            let premium_cash = amount(fill.quantity, fill.price, series.spec.tick_value)?
+                .checked_neg()
+                .ok_or(AccountError::Overflow)
+                .and_then(narrow)?;
             series.quantity = remaining;
             next.cash = narrow(
                 i128::from(next.cash) + i128::from(premium_cash) - i128::from(fill.fee),

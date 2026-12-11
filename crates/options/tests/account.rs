@@ -181,3 +181,17 @@ fn invalid_inputs_and_overflow_are_atomic() {
     assert_eq!(account.trade(2, fill(0, 0, 0)), Err(AccountError::InvalidInput));
     assert_eq!(account, before);
 }
+
+#[test]
+fn signed_minimum_premium_cannot_overflow_negation() {
+    let mut account = OptionAccount::new(i64::MAX).unwrap();
+    let mut large = spec(OptionKind::Call);
+    large.tick_value = 1_i64 << 48;
+    account.register(1, large, 0).unwrap();
+    let before = account.clone();
+    assert_eq!(
+        account.trade(1, fill(i32::MIN, 1_i64 << 48, 0)),
+        Err(AccountError::Overflow)
+    );
+    assert_eq!(account, before);
+}
