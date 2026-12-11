@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#141611">
+  <title>CONDOR · Торговый раунд</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/game.css">
+  <script src="/game.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>CONDOR</span>
+      </div>
+      <span class="masthead-divider" aria-hidden="true"></span>
+      <span class="masthead-title">Торговый раунд</span>
+      <span class="mode"><span aria-hidden="true"></span>Виртуальный рынок</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="mission" aria-labelledby="mission-title">
+      <div class="mission-heading">
+        <p class="eyebrow">Сценарий</p>
+        <h1 id="mission-title">Торговый раунд</h1>
+        <p id="mission-description">Подключение к локальному рынку…</p>
+      </div>
+      <form class="scenario-picker" id="start-round">
+        <label for="scenario">Сменить сценарий</label>
+        <div class="scenario-fields">
+          <select id="scenario" name="scenario" disabled aria-label="Сценарий"></select>
+          <button type="submit" class="button button-outline" id="new-round" disabled>Новый раунд</button>
+        </div>
+      </form>
+    </section>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <div class="play-layout">
+      <section class="panel market" aria-labelledby="market-title">
+        <div class="market-heading">
+          <div>
+            <h2 class="eyebrow" id="market-title">Фьючерс CDR</h2>
+            <div class="market-price">
+              <strong id="price">—</strong>
+              <span id="price-change" class="change">—</span>
+            </div>
+          </div>
+          <dl class="quotes">
+            <div><dt>Bid</dt><dd id="bid">—</dd></div>
+            <div><dt>Ask</dt><dd id="ask">—</dd></div>
+          </dl>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart" role="img" aria-label="График доступных котировок фьючерса"></canvas>
+        </div>
+        <div class="market-footer">
+          <div class="chart-legend"><span aria-hidden="true"></span>Котировка</div>
+          <div class="timeline">
+            <progress id="timeline" value="0" max="1" aria-label="Ход раунда"></progress>
+            <strong id="turn-label" aria-live="polite">Шаг —</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel trade" aria-labelledby="trade-title">
+        <div class="trade-heading">
+          <h2 id="trade-title">Позиция</h2>
+          <strong id="position">—</strong>
+        </div>
+        <dl class="trade-details">
+          <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
+          <div><dt>Гарантийное обеспечение</dt><dd id="collateral">—</dd></div>
+        </dl>
+        <fieldset class="order-size" id="quantity-controls" disabled>
+          <legend>Количество контрактов</legend>
+          <div id="quantity-options" class="quantity-options"></div>
+        </fieldset>
+        <div class="trade-actions">
+          <button class="button button-buy" type="button" data-action="buy" disabled>Купить</button>
+          <button class="button button-sell" type="button" data-action="sell" disabled>Продать</button>
+          <button class="button button-outline" type="button" data-action="close" disabled>Закрыть позицию</button>
+          <button class="button button-step" type="button" data-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="trade-note">После действия рынок переходит к следующему тику. Комиссия <span id="fee">—</span> за контракт.</p>
+      </section>
+    </div>
+
+    <section id="outcome" class="outcome" aria-labelledby="outcome-title" aria-live="polite" hidden>
+      <h2 id="outcome-title"></h2>
+      <p id="outcome-detail"></p>
+    </section>
+
+    <dl class="scoreboard" aria-label="Результаты раунда">
+      <div><dt>Капитал</dt><dd id="equity">—</dd><span>С учётом позиции</span></div>
+      <div><dt>Результат</dt><dd id="pnl">—</dd><span id="pnl-goal">Цель раунда —</span></div>
+      <div><dt>Максимальная просадка</dt><dd id="drawdown">—</dd><span id="drawdown-limit">Лимит —</span></div>
+      <div><dt>Комиссии</dt><dd id="fees">—</dd><span>За все исполнения</span></div>
+    </dl>
+
+    <section class="panel executions" aria-labelledby="trades-title">
+      <div class="section-heading">
+        <h2 id="trades-title">Исполнения</h2>
+        <span id="trade-count">0 сделок</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Сторона</th><th scope="col">Цена</th><th scope="col">Контракты</th><th scope="col">Комиссия</th><th scope="col">Реализ. результат</th></tr></thead>
+          <tbody id="trades"><tr><td class="empty" colspan="6">Пока нет исполнений.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details class="rules">
+      <summary>Правила раунда</summary>
+      <p>Покупка проходит по Ask, продажа по Bid. Можно держать до четырёх контрактов в лонге или шорте. В конце раунда движок закрывает остаток позиции по цене стакана с комиссией.</p>
+      <p>Цель выполнена, если итоговый результат достиг цели и максимальная просадка осталась в пределах лимита. Все цены и средства виртуальные.</p>
+    </details>
+  </main>
+</body>
+</html>

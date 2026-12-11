@@ -27,6 +27,7 @@ pub struct TradeRow {
 }
 
 /// A replay with equity samples after each accepted command and frame.
+#[derive(Clone)]
 pub struct Session {
     replay: Replay,
     start_time: u64,

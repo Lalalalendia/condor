@@ -71,3 +71,9 @@ The lab reports net equity P&L, cash, unrealized P&L, fees, realized P&L on fill
 ## M10 Offline competitions
 
 A competition replays the same history and initial settings for each named entrant in a separate account. An entrant's orders execute in timestamp and input order against that account's synthetic book. Scores use final marked equity P&L, then lower maximum equity drawdown. Entrants with equal scores share a place. Input files are local and results are reproducible. The competition mode trusts the entered order tapes and operates on a known dataset. It provides no live matchmaking, hidden prices, or anti-cheat guarantees.
+
+## M11 Local browser round
+
+The `condor-game` binary serves its embedded assets and turn API on IPv4 loopback. Each new round has an independent in-memory session and reveals one scenario quote per accepted command. Buy and sell are market orders through the existing Terminal. Close reduces the position to zero. Wait advances the current position unchanged. The final tick is followed by a market close of any remaining position before the score is calculated. Browser refresh recovers the round while its server process is running.
+
+Players can hold up to four contracts. Both scenarios use a virtual opening balance of ₽1,000, a tick value of ₽1, a one-tick half-spread, ₽0.30 per filled contract and ₽125 collateral per contract. Winning requires meeting the profit target while remaining within the maximum-drawdown limit. Drawdown uses the equity measurements already provided by the lab. Prices and order accounting stay in the Rust engine. Repeated turn submissions are rejected using the current turn number, and failed turns preserve both the session and the visible history.
