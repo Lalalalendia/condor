@@ -224,7 +224,9 @@ impl From<RoundError> for Failure {
         match error {
             RoundError::StaleTurn => Self::new(409, "staleTurn", "Этот ход уже обработан."),
             RoundError::Finished => Self::new(409, "finished", "Раунд уже завершён."),
-            RoundError::ReplayUnavailable => Self::new(409, "replayUnavailable", "Сначала завершите раунд."),
+            RoundError::ReplayUnavailable => {
+                Self::new(409, "replayUnavailable", "Сначала завершите раунд.")
+            }
             RoundError::InvalidQuantity => {
                 Self::new(400, "quantity", "Укажите от одного до четырёх контрактов.")
             }
