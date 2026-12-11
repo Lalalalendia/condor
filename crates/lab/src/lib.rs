@@ -11,7 +11,9 @@ pub use lessons::learn;
 pub use replay_ui::replay;
 pub use strategy_ui::strategy;
 
-use condor_engine::{BookConfig, Error, History, InstrumentSpec, Replay, ReplayError, RiskPolicy, Terminal};
+use condor_engine::{
+    BookConfig, Error, History, InstrumentSpec, Replay, ReplayError, RiskPolicy, Terminal,
+};
 use condor_ledger::Contract;
 use condor_market::Scenario;
 

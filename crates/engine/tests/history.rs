@@ -140,13 +140,21 @@ fn historical_margin_update_and_liquidation_share_one_atomic_frame() {
         Err(ReplayError::Engine(Error::UnknownInstrument))
     );
     assert_eq!(replay, before);
-    assert!(replay.advance_with_margins(&BTreeMap::from([(1, 8_000)])).unwrap());
+    assert!(
+        replay
+            .advance_with_margins(&BTreeMap::from([(1, 8_000)]))
+            .unwrap()
+    );
     assert_eq!(replay.frame().timestamp, 7);
     let simulator = replay.terminal().simulator();
     assert_eq!(simulator.net_quantity(1), Ok(0));
     assert_eq!(simulator.snapshot().unwrap().equity, 9_956);
     assert!(replay.terminal().risk_events().iter().any(|event| matches!(
         event,
-        RiskEvent::LiquidationFill { quantity: 2, price: 99, .. }
+        RiskEvent::LiquidationFill {
+            quantity: 2,
+            price: 99,
+            ..
+        }
     )));
 }
