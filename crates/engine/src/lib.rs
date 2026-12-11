@@ -1,5 +1,6 @@
 //! A reproducible, virtual-only trading session.
 mod book;
+mod expiry;
 mod journal;
 mod orders;
 mod risk;
@@ -7,6 +8,7 @@ mod simulator;
 mod terminal;
 
 pub use book::{Book, BookConfig, Level};
+pub use expiry::{Delivery, DeliveryStatus, ExpiryReceipt, ExpirySpec, SettlementKind};
 pub use journal::{Event, Record};
 pub use orders::{Order, OrderEvent, OrderKind, OrderStatus};
 pub use risk::{LiquidationMode, RiskEvent, RiskPolicy, RiskReport, RiskStatus};
@@ -24,6 +26,8 @@ pub enum Error {
     UnknownOrder,
     OrderNotWorking,
     LiquidationActive,
+    ExpiredInstrument,
+    DeliveryPending,
 }
 
 impl From<condor_ledger::Error> for Error {

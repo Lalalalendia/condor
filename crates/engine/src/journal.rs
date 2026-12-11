@@ -18,6 +18,19 @@ pub enum Event {
         current: i64,
         collateral: i64,
     },
+    Expiration {
+        instrument: u32,
+        step: u64,
+        price: i64,
+        net: i64,
+        final_vm: i64,
+    },
+    Delivery {
+        instrument: u32,
+        asset: u32,
+        units_delta: i64,
+        cash_delta: i64,
+    },
     Clearing {
         amount: i64,
     },

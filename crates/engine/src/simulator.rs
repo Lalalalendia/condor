@@ -1,4 +1,4 @@
-use crate::{Error, Event, Record, Result};
+use crate::{Delivery, Error, Event, Record, Result};
 use condor_ledger::{Contract, Fill, FillReceipt, Portfolio, Side, Snapshot};
 use condor_market::{Market, Scenario};
 use std::collections::BTreeMap;
@@ -95,7 +95,8 @@ impl Simulator {
         quantity: u32,
         execution: Option<i64>,
     ) -> Result<Fill> {
-        let spec = self.specs.get(&id).ok_or(Error::UnknownInstrument)?;
+        let spec = self.spec(id)?;
+        self.ensure_active(id)?;
         if quantity == 0 {
             return Err(Error::InvalidInput);
         }
@@ -151,6 +152,7 @@ impl Simulator {
 
     /// Update the scenario's per-contract margin without moving cash.
     pub fn set_margin(&mut self, id: u32, amount: i64) -> Result<()> {
+        self.ensure_active(id)?;
         if amount < 0 {
             return Err(Error::InvalidInput);
         }
@@ -170,6 +172,57 @@ impl Simulator {
                 previous,
                 current: amount,
                 collateral,
+            },
+        );
+        Ok(())
+    }
+
+    pub(crate) fn spec(&self, id: u32) -> Result<InstrumentSpec> {
+        self.specs.get(&id).copied().ok_or(Error::UnknownInstrument)
+    }
+
+    fn ensure_active(&self, id: u32) -> Result<()> {
+        self.spec(id)?;
+        if self.market.is_frozen(id)? {
+            return Err(Error::ExpiredInstrument);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn expire(&mut self, id: u32) -> Result<i64> {
+        self.ensure_active(id)?;
+        let event = self.next_event()?;
+        let price = self.market.price(id)?;
+        let net = self.portfolio.net_quantity(id)?;
+        let final_vm = if net == 0 {
+            0
+        } else {
+            self.portfolio.close(event, id)?
+        };
+        self.market.freeze(id)?;
+        self.record(
+            event,
+            Event::Expiration {
+                instrument: id,
+                step: self.market.step(),
+                price,
+                net,
+                final_vm,
+            },
+        );
+        Ok(final_vm)
+    }
+
+    pub(crate) fn deliver(&mut self, id: u32, delivery: Delivery) -> Result<()> {
+        let event = self.next_event()?;
+        self.portfolio.transfer_cash(event, delivery.cash_delta)?;
+        self.record(
+            event,
+            Event::Delivery {
+                instrument: id,
+                asset: delivery.asset,
+                units_delta: delivery.units_delta,
+                cash_delta: delivery.cash_delta,
             },
         );
         Ok(())

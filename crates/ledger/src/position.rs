@@ -13,6 +13,10 @@ impl Contract {
         }
         Ok(Self { tick_value })
     }
+
+    pub fn tick_value(self) -> i64 {
+        self.tick_value
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

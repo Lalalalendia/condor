@@ -182,6 +182,22 @@ impl Portfolio {
         })
     }
 
+    /// Transfer settled cash without treating collateral as cash.
+    /// A debit must be covered by both settled cash and free equity.
+    pub fn transfer_cash(&mut self, event: u64, delta: i64) -> Result<()> {
+        self.transact(event, |next| {
+            let cash = i128::from(next.cash) + i128::from(delta);
+            if delta < 0 {
+                let free = i128::from(next.snapshot()?.free) + i128::from(delta);
+                if cash < 0 || free < 0 {
+                    return Err(Error::InsufficientCollateral);
+                }
+            }
+            next.cash = narrow(cash)?;
+            Ok(())
+        })
+    }
+
     fn holding_mut(&mut self, instrument: u32) -> Result<&mut Holding> {
         self.holdings.get_mut(&instrument).ok_or(Error::NoPosition)
     }
