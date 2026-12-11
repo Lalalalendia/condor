@@ -228,3 +228,13 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 .risk-note, .risk-warning { margin-top: 8px; font-size: 12px; line-height: 1.5; }
 .risk-note { color: var(--muted); }
 .risk-warning { color: #f3a094; }
+
+.option-nav { margin-top: 9px; font-size: 13px; }
+.option-nav a { color: var(--accent); }
+.option-board .benchmark-note { padding-top: 9px; }
+.option-board table { min-width: 580px; }
+.option-board .section-heading { align-items: center; flex-wrap: wrap; gap: 8px; }
+.option-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 14px; }
+.option-fields label { font-size: 12px; color: var(--muted); }
+.option-fields select { width: 100%; }
+.option-board ~ .trade .trade-actions .button { white-space: normal; }

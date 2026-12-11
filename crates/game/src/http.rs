@@ -1,3 +1,4 @@
+use crate::option_round::{OptionRound, OptionTurn};
 use crate::round::{Round, RoundError, Turn};
 use crate::scenario::MISSIONS;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -7,6 +8,8 @@ use std::io::{Cursor, Read};
 use std::net::SocketAddr;
 use std::time::SystemTime;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
+
+mod option_routes;
 
 type Reply = Response<Cursor<Vec<u8>>>;
 const MAX_BODY_BYTES: u64 = 4096;
@@ -33,6 +36,7 @@ pub fn serve(server: &Server, address: SocketAddr) {
 #[derive(Default)]
 struct App {
     rounds: BTreeMap<u32, Round>,
+    option_rounds: BTreeMap<u32, OptionRound>,
     last_id: u32,
     seeds: RandomState,
 }
@@ -60,6 +64,26 @@ impl App {
                 "text/html; charset=utf-8",
                 include_bytes!("../web/index.html"),
             )),
+            (Method::Get, ["", "options"]) => Ok(asset(
+                "text/html; charset=utf-8",
+                include_bytes!("../web/options.html"),
+            )),
+            (Method::Get, ["", "options.js"]) => Ok(asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/options.js"),
+            )),
+            (Method::Post, ["", "api", "options", "round"]) => {
+                let RepeatRound {} = read_json(request)?;
+                self.start_options()
+            }
+            (Method::Get, ["", "api", "options", "round", id]) => {
+                json(200, &self.option_round(parse_id(id)?)?.view()?)
+            }
+            (Method::Post, ["", "api", "options", "round", id, "turn"]) => {
+                let id = parse_id(id)?;
+                let turn: OptionTurn = read_json(request)?;
+                self.play_options(id, turn)
+            }
             (Method::Get, ["", "game.css"]) => Ok(asset(
                 "text/css; charset=utf-8",
                 include_bytes!("../web/game.css"),

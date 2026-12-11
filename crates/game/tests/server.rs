@@ -507,3 +507,98 @@ fn two_contracts_retain_a_margin_reserve() {
     assert_eq!(result["risk"]["free"], 21140);
     assert_eq!(result["risk"]["forcedContracts"], 0);
 }
+
+fn finish_options(game: &LocalGame, mut round: Value) -> Value {
+    let path = format!("/api/options/round/{}/turn", round["id"]);
+    let turns = round["turns"].as_u64().unwrap();
+    let turn = round["turn"].as_u64().unwrap();
+    for step in turn..turns {
+        round = game.json(
+            "POST",
+            &path,
+            Some(&json!({"turn": step, "action": "wait"})),
+            200,
+        );
+    }
+    round
+}
+
+#[test]
+fn option_round_buys_call_and_settles_without_double_premium() {
+    let game = LocalGame::start();
+    assert_eq!(game.request("GET", "/options", None).0, 200);
+    assert_eq!(game.request("GET", "/options.js", None).0, 200);
+    let initial = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    assert_eq!(initial["board"].as_array().unwrap().len(), 6);
+    assert_eq!(initial["samples"].as_array().unwrap().len(), 1);
+    assert_eq!(initial["daysLeft"], 56);
+    assert_eq!(initial["board"][1]["mark"], 5);
+    assert_eq!(initial["board"][1]["ask"], 6);
+    let path = format!("/api/options/round/{}", initial["id"]);
+    let turn = format!("{path}/turn");
+    let buy = json!({"turn": 0, "action": "buy", "series": 2, "quantity": 1});
+    let next = game.json("POST", &turn, Some(&buy), 200);
+    assert_eq!(next["cash"], 99370);
+    assert_eq!(next["board"][1]["position"], 1);
+    assert_eq!(next["trades"][0]["premiumCash"], -600);
+    assert_eq!(next["daysLeft"], 49);
+    assert_eq!(next["settlements"], json!([]));
+    assert_eq!(game.json("POST", &turn, Some(&buy), 409)["code"], "staleTurn");
+    assert_eq!(game.json("GET", &path, None, 200), next);
+    let result = finish_options(&game, next);
+    assert_eq!(result["finished"], true);
+    assert_eq!(result["underlying"], 115);
+    assert_eq!(result["cash"], 100870);
+    assert_eq!(result["equity"], result["cash"]);
+    assert_eq!(result["pnl"], 870);
+    assert_eq!(result["board"][1]["position"], 0);
+    assert!(result["board"][1]["ask"].is_null());
+    assert_eq!(result["settlements"][0]["cashDelta"], 1500);
+    assert_eq!(result["marketValue"], 0);
+    assert_eq!(result["collateral"], 0);
+    let last = json!({"turn": 8, "action": "wait"});
+    assert_eq!(game.json("POST", &turn, Some(&last), 409)["code"], "finished");
+    assert_eq!(game.json("GET", &path, None, 200), result);
+}
+
+#[test]
+fn option_short_put_credits_premium_and_releases_collateral() {
+    let game = LocalGame::start();
+    let initial = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let turn = format!("/api/options/round/{}/turn", initial["id"]);
+    assert_eq!(initial["board"][4]["bid"], 4);
+    let sell = json!({"turn": 0, "action": "sell", "series": 5, "quantity": 1});
+    let next = game.json("POST", &turn, Some(&sell), 200);
+    assert_eq!(next["cash"], 100370);
+    assert_eq!(next["board"][4]["position"], -1);
+    assert_eq!(next["collateral"], 18000);
+    let result = finish_options(&game, next);
+    assert_eq!(result["cash"], 100370);
+    assert_eq!(result["pnl"], 370);
+    assert_eq!(result["collateral"], 0);
+    assert_eq!(result["settlements"][0]["cashDelta"], 0);
+}
+
+#[test]
+fn invalid_option_orders_do_not_advance_the_market() {
+    let game = LocalGame::start();
+    let initial = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let path = format!("/api/options/round/{}", initial["id"]);
+    let turn = format!("{path}/turn");
+    let invalid = json!({"turn": 0, "action": "buy", "series": 99, "quantity": 1});
+    assert_eq!(game.json("POST", &turn, Some(&invalid), 400)["code"], "order");
+    assert_eq!(game.json("GET", &path, None, 200), initial);
+    let buy = json!({"turn": 0, "action": "buy", "series": 2, "quantity": 4});
+    let next = game.json("POST", &turn, Some(&buy), 200);
+    let extra = json!({"turn": 1, "action": "buy", "series": 5, "quantity": 1});
+    assert_eq!(
+        game.json("POST", &turn, Some(&extra), 422)["code"],
+        "positionLimit"
+    );
+    assert_eq!(game.json("GET", &path, None, 200), next);
+    let close = json!({"turn": 1, "action": "close", "series": 2});
+    let closed = game.json("POST", &turn, Some(&close), 200);
+    assert_eq!(closed["board"][1]["position"], 0);
+    assert_eq!(closed["marketValue"], 0);
+    assert_eq!(closed["trades"][1]["quantity"], -4);
+}

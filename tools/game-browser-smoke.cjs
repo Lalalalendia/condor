@@ -176,6 +176,26 @@ async function smoke() {
     assert(await page.locator("#risk-liquidation").isVisible());
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+    await page.goto(url + "/options");
+    await page.getByText("Шаг 0 из 8", { exact: true }).waitFor();
+    assert.equal(await page.locator("#option-board tr").count(), 6);
+    await page.locator("#option-series").selectOption("2");
+    await page.getByRole("button", { name: "Купить", exact: true }).click();
+    await page.getByText("Шаг 1 из 8", { exact: true }).waitFor();
+    assert.match(await page.locator("#option-cash").textContent(), /993,70/);
+    for (let turn = 2; turn <= 8; turn += 1) {
+      await page.getByRole("button", { name: "Пропустить ход" }).click();
+      await page.getByText(`Шаг ${turn} из 8`, { exact: true }).waitFor();
+    }
+    assert(await page.locator("#option-finished").isVisible());
+    assert.match(await page.locator("#option-pnl").textContent(), /8,70/);
+    assert.match(await page.locator("#option-settlements").textContent(), /15,00/);
+    assert(await page.getByRole("button", { name: "Купить", exact: true }).isDisabled());
+    await page.reload();
+    await page.getByText("Шаг 8 из 8", { exact: true }).waitFor();
+    assert(await page.locator("#option-finished").isVisible());
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
     assert.deepEqual(errors, []);
     console.log("Chrome passed tutorial, daily market, history after restart, comparison and mobile layout.");
   } finally {

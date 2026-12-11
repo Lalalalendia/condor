@@ -30,6 +30,7 @@ dependencies = [
  "condor-lab",
  "condor-ledger",
  "condor-market",
+ "condor-options",
  "serde",
  "serde_json",
  "tiny_http",

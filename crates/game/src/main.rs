@@ -1,6 +1,7 @@
 mod day;
 mod debrief;
 mod http;
+mod option_round;
 mod round;
 mod scenario;
 
