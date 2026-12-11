@@ -40,6 +40,8 @@ M13 adds the variable market mission. Each new round generates a price path. Use
 
 M14 compares two attempts on the same market. Repeat a completed round from its review to compare P&L, drawdown and costs and overlay both equity curves.
 
+M15 compares the finished browser round against three fixed controls on the identical market: no trading, one long contract held to the end, and one short contract held to the end. All controls run through the same virtual execution and accounting engine.
+
 ## Local beta
 
 The browser opens with a three-turn tutorial for a new player. The daily market is shared by date in UTC, and the browser keeps a history of completed rounds.

@@ -85,7 +85,6 @@ pub const MISSIONS: &[Mission] = &[
         drawdown: 4_000,
         series: PriceSeries::Daily,
     },
-
 ];
 
 impl Mission {
@@ -119,7 +118,11 @@ impl Mission {
         let prices = match self.series {
             PriceSeries::Fixed(prices) => prices,
             PriceSeries::Generated | PriceSeries::Daily => {
-                let key = if self.is_daily() { crate::day::market_seed(seed) } else { seed };
+                let key = if self.is_daily() {
+                    crate::day::market_seed(seed)
+                } else {
+                    seed
+                };
                 generated = generated_prices(key)?;
                 &generated
             }

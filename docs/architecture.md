@@ -92,6 +92,10 @@ The variable mission generates a 14-step futures history from a 32-bit round cod
 
 Repeating a finished round from its review starts an independent account on the same scenario and price path. The server attaches the source attempt's equity samples and its final net P&L, maximum drawdown and total spread plus commissions. It includes the comparison in the response after the repeat finishes. The quote path and execution rules are shared by both attempts, while each attempt uses only its own actions, fills and ledger. A manually entered code still starts an independent round. Browser refresh restores the comparison while the local server is running.
 
+## M15 Fixed-strategy benchmarks
+
+A finished round includes the player's result and three independent control rounds, all reconstructed using the same mission, seed, starting cash, fees, spread, position limit and normal final closing procedure. The controls are fixed before the first price change: no trades, one long contract held until the end, and one short contract held until the end. Each row reports net P&L, maximum sampled equity drawdown, spread plus fees, and whether both mission thresholds were met. The control policies do not use future information to choose their actions. The benchmarks are calculated on demand only after the player finishes; the live round and journal are never modified. The comparison is not risk-normalized and is not an ex-post optimal strategy. It is an educational reference, not a trading recommendation.
+
 ## Local beta
 
 A short tutorial uses the ordinary trading terminal and a three-turn fixed path. Its prompts describe the current situation. The daily mission uses the UTC Unix day as its deterministic input, and a running or repeated attempt retains its original day across midnight. Starting the same daily mission on the same UTC day gives independent accounts the same market.

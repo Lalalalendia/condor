@@ -321,7 +321,12 @@ fn daily_market_and_repeats_keep_the_original_utc_day() {
         assert_eq!(finished["samples"], other["samples"]);
     }
 
-    let replay = game.json("POST", &format!("{first_path}/replay"), Some(&json!({})), 201);
+    let replay = game.json(
+        "POST",
+        &format!("{first_path}/replay"),
+        Some(&json!({})),
+        201,
+    );
     assert_eq!(replay["dailyDay"], finished["dailyDay"]);
     assert_ne!(replay["recordKey"], finished["recordKey"]);
     let repeated = wait_to_end(&game, replay);
@@ -334,11 +339,89 @@ fn record_keys_distinguish_attempts_across_server_restarts() {
     let first_server = LocalGame::start();
     let first = first_server.json("POST", "/api/round", Some(&command), 201);
     let path = format!("/api/round/{}", first["id"]);
-    assert_eq!(first_server.json("GET", &path, None, 200)["recordKey"], first["recordKey"]);
+    assert_eq!(
+        first_server.json("GET", &path, None, 200)["recordKey"],
+        first["recordKey"]
+    );
     drop(first_server);
 
     let second_server = LocalGame::start();
     let second = second_server.json("POST", "/api/round", Some(&command), 201);
     assert_eq!(first["id"], second["id"]);
     assert_ne!(first["recordKey"], second["recordKey"]);
+}
+
+#[test]
+fn finished_round_reports_fixed_reference_strategies() {
+    let game = LocalGame::start();
+    let first = game.json(
+        "POST",
+        "/api/round",
+        Some(&json!({"mission": "reversal"})),
+        201,
+    );
+    assert!(first["benchmarks"].is_null());
+    let path = format!("/api/round/{}", first["id"]);
+    let command = json!({"turn": 0, "action": "buy", "quantity": 2});
+    let next = game.json("POST", &format!("{path}/turn"), Some(&command), 200);
+    assert!(next["benchmarks"].is_null());
+    let result = wait_to_end(&game, next);
+    assert_eq!(
+        result["benchmarks"],
+        json!([
+            {
+                "strategy": "player",
+                "pnl": 1680,
+                "maxDrawdown": 2600,
+                "costs": 520,
+                "won": false
+            },
+            {
+                "strategy": "noTrade",
+                "pnl": 0,
+                "maxDrawdown": 0,
+                "costs": 0,
+                "won": false
+            },
+            {
+                "strategy": "buyHold",
+                "pnl": 840,
+                "maxDrawdown": 1300,
+                "costs": 260,
+                "won": false
+            },
+            {
+                "strategy": "sellHold",
+                "pnl": -1360,
+                "maxDrawdown": 1730,
+                "costs": 260,
+                "won": false
+            }
+        ])
+    );
+    assert_eq!(game.json("GET", &path, None, 200), result);
+}
+
+#[test]
+fn same_seed_keeps_benchmarks_independent_of_player_actions() {
+    let game = LocalGame::start();
+    let request = json!({"mission": "variable", "seed": 12345});
+    let first = game.json("POST", "/api/round", Some(&request), 201);
+    let second = game.json("POST", "/api/round", Some(&request), 201);
+    assert!(first["benchmarks"].is_null());
+    assert!(second["benchmarks"].is_null());
+    let path = format!("/api/round/{}/turn", second["id"]);
+    let command = json!({"turn": 0, "action": "sell", "quantity": 1});
+    let second = game.json("POST", &path, Some(&command), 200);
+    assert!(second["benchmarks"].is_null());
+    let first = wait_to_end(&game, first);
+    let second = wait_to_end(&game, second);
+    let a = first["benchmarks"].as_array().unwrap();
+    let b = second["benchmarks"].as_array().unwrap();
+    assert_eq!(&a[1..], &b[1..]);
+    assert_eq!(a[0]["pnl"], 0);
+    assert_eq!(b[0]["pnl"], second["pnl"]);
+    assert_eq!(b[0]["pnl"], b[3]["pnl"]);
+    assert_eq!(b[0]["maxDrawdown"], b[3]["maxDrawdown"]);
+    assert_eq!(b[0]["costs"], b[3]["costs"]);
 }

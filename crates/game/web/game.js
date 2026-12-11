@@ -235,6 +235,7 @@ function render() {
   set("fees", money(state.fees));
   renderOutcome();
   renderComparison();
+  renderBenchmarks();
   renderTrades();
   drawChart();
   renderControls();
@@ -347,6 +348,37 @@ function renderComparison() {
     const improvement = profitMetric ? delta : -delta;
     difference.classList.toggle("positive", improvement > 0);
     difference.classList.toggle("negative", improvement < 0);
+  }
+}
+
+function renderBenchmarks() {
+  const benchmarks = state.benchmarks;
+  element("benchmarks").hidden = !benchmarks;
+  if (!benchmarks) return;
+
+  const table = element("benchmark-metrics");
+  table.replaceChildren();
+  const labels = {
+    player: "Ваша попытка",
+    noTrade: "Без сделок",
+    buyHold: "Лонг · 1 контракт",
+    sellHold: "Шорт · 1 контракт",
+  };
+  for (const result of benchmarks) {
+    const row = table.insertRow();
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = labels[result.strategy];
+    row.append(heading);
+    const pnl = row.insertCell();
+    pnl.textContent = money(result.pnl, true);
+    pnl.classList.toggle("positive", result.pnl > 0);
+    pnl.classList.toggle("negative", result.pnl < 0);
+    row.insertCell().textContent = money(result.maxDrawdown);
+    row.insertCell().textContent = money(result.costs);
+    const goal = row.insertCell();
+    goal.textContent = result.won ? "Выполнена" : "Не выполнена";
+    goal.className = result.won ? "positive" : "negative";
   }
 }
 

@@ -20,7 +20,10 @@ mod tests {
         assert_eq!(day_at(start), Some(20_000));
         assert_eq!(day_at(last), day_at(start));
         assert_eq!(day_at(last + Duration::from_secs(1)), Some(20_001));
-        assert_eq!(market_seed(day_at(start).unwrap()), market_seed(day_at(last).unwrap()));
+        assert_eq!(
+            market_seed(day_at(start).unwrap()),
+            market_seed(day_at(last).unwrap())
+        );
         assert_ne!(market_seed(20_000), market_seed(20_001));
         assert_eq!(day_at(UNIX_EPOCH - Duration::from_secs(1)), None);
     }
