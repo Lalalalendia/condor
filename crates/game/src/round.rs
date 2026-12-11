@@ -7,8 +7,10 @@ use condor_lab::{Session, SessionConfig};
 use condor_ledger::Side;
 use serde::{Deserialize, Serialize};
 
+mod benchmark;
 mod comparison;
 
+use benchmark::Benchmark;
 use comparison::{Comparison, PreviousAttempt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +101,7 @@ pub struct View<'a> {
     debrief: Option<Debrief>,
     replay_seed: Option<u32>,
     comparison: Option<Comparison<'a>>,
+    benchmarks: Option<[Benchmark; 4]>,
 }
 
 #[derive(Clone)]
@@ -167,6 +170,7 @@ impl Round {
             .then(|| Debrief::build(&self.session, stats, self.mission))
             .transpose()?;
         let comparison = self.comparison(stats, debrief.as_ref())?;
+        let benchmarks = self.benchmarks(stats, debrief.as_ref())?;
         let outcome = match &debrief {
             None => Outcome::InPlay,
             Some(debrief) if debrief.won() => Outcome::Won,
@@ -209,6 +213,7 @@ impl Round {
             debrief,
             replay_seed: (self.finished() && self.mission.supports_replay()).then_some(self.seed),
             comparison,
+            benchmarks,
         })
     }
 
