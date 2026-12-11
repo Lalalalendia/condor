@@ -131,20 +131,27 @@ fn regimes(seed: u32) -> [Regime; 3] {
 
 fn generated_prices(seed: u32) -> Result<Vec<i64>, ReplayError> {
     let mut market = Market::new(u64::from(seed));
-    market.add(INSTRUMENT, Scenario {
-        initial: INITIAL_PRICE,
-        drift: 0,
-        volatility: 2,
-        floor: 1,
-        ceiling: 200,
-    }).map_err(Error::from)?;
+    market
+        .add(
+            INSTRUMENT,
+            Scenario {
+                initial: INITIAL_PRICE,
+                drift: 0,
+                volatility: 2,
+                floor: 1,
+                ceiling: 200,
+            },
+        )
+        .map_err(Error::from)?;
 
     let mut prices = Vec::with_capacity(GENERATED_TURNS + 1);
     prices.push(INITIAL_PRICE);
     for regime in regimes(seed) {
         for turn in 0..regime.turns {
             let drift = if turn == regime.pullback { -1 } else { 5 };
-            market.advance(&[(INSTRUMENT, drift * regime.direction)].into()).map_err(Error::from)?;
+            market
+                .advance(&[(INSTRUMENT, drift * regime.direction)].into())
+                .map_err(Error::from)?;
             prices.push(market.price(INSTRUMENT).map_err(Error::from)?);
         }
     }
@@ -159,9 +166,14 @@ mod tests {
 
     #[test]
     fn seeded_paths_are_repeatable_bounded_and_varied() {
-        let paths: BTreeSet<_> = (0..256).map(|seed| generated_prices(seed).unwrap()).collect();
+        let paths: BTreeSet<_> = (0..256)
+            .map(|seed| generated_prices(seed).unwrap())
+            .collect();
         assert_eq!(generated_prices(0).unwrap(), generated_prices(0).unwrap());
-        assert_eq!(generated_prices(u32::MAX).unwrap(), generated_prices(u32::MAX).unwrap());
+        assert_eq!(
+            generated_prices(u32::MAX).unwrap(),
+            generated_prices(u32::MAX).unwrap()
+        );
         assert!(paths.len() > 250);
         for prices in paths {
             assert_eq!(prices.len(), GENERATED_TURNS + 1);
@@ -172,7 +184,10 @@ mod tests {
 
     #[test]
     fn generated_rounds_have_an_attainable_profit_and_drawdown_target() {
-        let mission = MISSIONS.iter().find(|mission| mission.supports_replay()).unwrap();
+        let mission = MISSIONS
+            .iter()
+            .find(|mission| mission.supports_replay())
+            .unwrap();
         for seed in (0..256).chain([0x1234_5678, u32::MAX]) {
             let mut round = Round::new(1, mission, seed).unwrap();
             let mut position = 0;
@@ -185,11 +200,23 @@ mod tests {
                     std::cmp::Ordering::Less => Action::Sell,
                     std::cmp::Ordering::Equal => Action::Wait,
                 };
-                round.play(Turn { turn: step, action, quantity: Some(quantity) }).unwrap();
+                round
+                    .play(Turn {
+                        turn: step,
+                        action,
+                        quantity: Some(quantity),
+                    })
+                    .unwrap();
                 step += 1;
                 position = target;
                 for _ in 1..regime.turns {
-                    round.play(Turn { turn: step, action: Action::Wait, quantity: None }).unwrap();
+                    round
+                        .play(Turn {
+                            turn: step,
+                            action: Action::Wait,
+                            quantity: None,
+                        })
+                        .unwrap();
                     step += 1;
                 }
             }

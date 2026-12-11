@@ -94,7 +94,13 @@ impl App {
             (true, Some(seed)) => seed,
             (true, None) => self.seeds.hash_one(id) as u32,
             (false, None) => 0,
-            (false, Some(_)) => return Err(Failure::new(400, "seed", "Код повтора доступен для переменного рынка.")),
+            (false, Some(_)) => {
+                return Err(Failure::new(
+                    400,
+                    "seed",
+                    "Код повтора доступен для переменного рынка.",
+                ));
+            }
         };
         let round = Round::new(id, mission, seed)?;
         let reply = json(201, &round.view()?)?;
