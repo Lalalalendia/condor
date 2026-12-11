@@ -44,7 +44,8 @@ impl OptionSpec {
         let log_weighted_density = underlying.ln() + terms.underlying_exponent + log_density;
         let log_sqrt_years = terms.sqrt_years.ln();
         let vega = (log_weighted_density + log_sqrt_years).exp();
-        let diffusion = (log_weighted_density + inputs.volatility.ln() - log_sqrt_years - LN_2).exp();
+        let diffusion =
+            (log_weighted_density + inputs.volatility.ln() - log_sqrt_years - LN_2).exp();
         let (theta, rho) = match model {
             PricingModel::BlackScholes { dividend_yield, .. } => {
                 let underlying_weight =

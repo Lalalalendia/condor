@@ -120,7 +120,9 @@ impl fmt::Display for Error {
             Self::InvalidTime => "years to expiry must be finite and nonnegative",
             Self::InvalidVolatility => "volatility must be finite and nonnegative",
             Self::InvalidRate => "interest rate and dividend yield must be finite",
-            Self::UndefinedGreeks => "Greeks require positive time, volatility and underlying price",
+            Self::UndefinedGreeks => {
+                "Greeks require positive time, volatility and underlying price"
+            }
             Self::Overflow => "option valuation exceeded the numeric range",
         };
         formatter.write_str(message)
