@@ -87,3 +87,7 @@ The lab records the earliest peak and subsequent trough of the largest sampled d
 ## M13 Variable market
 
 The variable mission generates a 14-step futures history from a 32-bit round code. The generator uses the existing seeded market with three directional phases, bounded jitter and a pullback in each phase. It feeds an ordinary history to the terminal, so execution and scoring use the same path as the fixed missions. The HTTP server supplies a fresh code when omitted and returns it after the round ends. Starting with that code reproduces the prices and allows an independent set of decisions.
+
+## M14 Compare attempts
+
+Repeating a finished round from its review starts an independent account on the same scenario and price path. The server attaches the source attempt's equity samples and its final net P&L, maximum drawdown and total spread plus commissions. It includes the comparison in the response after the repeat finishes. The quote path and execution rules are shared by both attempts, while each attempt uses only its own actions, fills and ledger. A manually entered code still starts an independent round. Browser refresh restores the comparison while the local server is running.

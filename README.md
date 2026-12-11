@@ -37,3 +37,5 @@ M11 adds an offline browser game with two turn-based futures scenarios. Start it
 M12 shows the profit and drawdown decisions, execution costs and worst drawdown after a browser round. Toggle the chart between quotes and equity, or jump to the drawdown from the review.
 
 M13 adds the variable market mission. Each new round generates a price path. Use the code shown after finishing to repeat that market or share the challenge.
+
+M14 compares two attempts on the same market. Repeat a completed round from its review to compare P&L, drawdown and costs and overlay both equity curves.

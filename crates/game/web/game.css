@@ -97,6 +97,11 @@ progress { width: 82px; height: 5px; border: 0; border-radius: 5px; background: 
 progress::-webkit-progress-bar { background: var(--edge); border-radius: 5px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
 
+.comparison-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted-strong); font-size: 11px; margin-top: 9px; }
+.comparison-legend span { display: flex; align-items: center; gap: 6px; }
+.comparison-legend i { width: 18px; border-top: 2px solid var(--accent); }
+.comparison-legend span:last-child i { border-top: 2px dashed var(--muted); }
+
 .trade { padding: 19px 18px 16px; }
 .trade-heading { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .trade-heading h2, .section-heading h2 { font-size: 17px; font-weight: 680; letter-spacing: -.02em; }
@@ -157,6 +162,13 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 5px
 
 .section-heading { padding: 13px 17px; display: flex; align-items: baseline; justify-content: space-between; }
 .section-heading span { color: var(--muted); font-size: 12px; }
+.comparison { margin-top: 14px; }
+.comparison .section-heading { align-items: center; flex-wrap: wrap; gap: 7px 12px; }
+.comparison .button { min-height: 32px; padding: 5px 9px; font-size: 11px; }
+.comparison table { min-width: 325px; }
+.comparison th, .comparison td { padding-inline: 12px; }
+.comparison thead th:not(:first-child), .comparison td { text-align: right; }
+
 .table-wrap { overflow-x: auto; }
 table { width: 100%; text-align: left; border-collapse: collapse; min-width: 580px; }
 th, td { padding: 9px 17px; border-top: 1px solid var(--edge); font-size: 12px; white-space: nowrap; }

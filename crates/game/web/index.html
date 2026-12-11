@@ -73,6 +73,10 @@
             <strong id="turn-label" aria-live="polite">Шаг —</strong>
           </div>
         </div>
+        <div class="comparison-legend" id="comparison-legend" hidden>
+          <span><i aria-hidden="true"></i>Текущая попытка</span>
+          <span><i aria-hidden="true"></i>Прошлая попытка</span>
+        </div>
       </section>
 
       <section class="panel trade" aria-labelledby="trade-title">
@@ -105,7 +109,7 @@
           <p id="outcome-detail"></p>
         </div>
         <div id="replay-result" class="replay-result" hidden>
-          <span>Код повтора <code id="replay-code"></code></span>
+          <span id="replay-code-label" hidden>Код повтора <code id="replay-code"></code></span>
           <button type="button" class="button button-outline" id="replay-round" disabled>Повторить рынок</button>
         </div>
       </div>
@@ -130,6 +134,19 @@
           <p id="drawdown-window"></p>
           <button type="button" class="button button-outline" id="review-chart">Показать на графике</button>
         </section>
+      </div>
+    </section>
+
+    <section class="panel comparison" id="comparison" aria-labelledby="comparison-title" hidden>
+      <div class="section-heading">
+        <h2 id="comparison-title">Сравнение на одном рынке</h2>
+        <button type="button" class="button button-outline" id="comparison-chart">Сравнить на графике</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Показатель</th><th scope="col">Прошлая</th><th scope="col">Текущая</th><th scope="col">Изменение</th></tr></thead>
+          <tbody id="comparison-metrics"></tbody>
+        </table>
       </div>
     </section>
 

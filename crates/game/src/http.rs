@@ -43,6 +43,10 @@ struct NewRound {
     seed: Option<u32>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RepeatRound {}
+
 impl App {
     fn handle(&mut self, request: &mut Request) -> Reply {
         self.route(request).unwrap_or_else(Failure::reply)
@@ -72,6 +76,11 @@ impl App {
             (Method::Get, ["", "api", "round", id]) => {
                 let round = self.round(parse_id(id)?)?;
                 json(200, &round.view()?)
+            }
+            (Method::Post, ["", "api", "round", id, "replay"]) => {
+                let id = parse_id(id)?;
+                let RepeatRound {} = read_json(request)?;
+                self.repeat(id)
             }
             (Method::Post, ["", "api", "round", id, "turn"]) => {
                 let id = parse_id(id)?;
@@ -103,6 +112,16 @@ impl App {
             }
         };
         let round = Round::new(id, mission, seed)?;
+        self.store_round(id, round)
+    }
+
+    fn repeat(&mut self, source: u32) -> Result<Reply, Failure> {
+        let id = self.last_id.checked_add(1).ok_or_else(Failure::server)?;
+        let round = self.round(source)?.repeat(id)?;
+        self.store_round(id, round)
+    }
+
+    fn store_round(&mut self, id: u32, round: Round) -> Result<Reply, Failure> {
         let reply = json(201, &round.view()?)?;
         self.rounds.insert(id, round);
         self.last_id = id;
@@ -205,6 +224,9 @@ impl From<RoundError> for Failure {
         match error {
             RoundError::StaleTurn => Self::new(409, "staleTurn", "Этот ход уже обработан."),
             RoundError::Finished => Self::new(409, "finished", "Раунд уже завершён."),
+            RoundError::ReplayUnavailable => {
+                Self::new(409, "replayUnavailable", "Сначала завершите раунд.")
+            }
             RoundError::InvalidQuantity => {
                 Self::new(400, "quantity", "Укажите от одного до четырёх контрактов.")
             }
