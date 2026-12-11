@@ -8,6 +8,8 @@ use market::{Frame, STRIKE, STRIKE_MINOR, TURNS};
 use position::{CONTRACTS, Contract, PositionKind, StraddleTerms};
 use serde::{Deserialize, Serialize};
 
+pub use market::Scenario;
+
 const SHORT_MARGIN: i64 = 18_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +78,7 @@ struct Trade {
 pub struct View<'a> {
     id: u32,
     record_key: String,
+    scenario: Scenario,
     turn: usize,
     turns: usize,
     strike: i64,
@@ -103,6 +106,7 @@ pub struct View<'a> {
 #[derive(Clone)]
 pub struct OptionRound {
     id: u32,
+    scenario: Scenario,
     account: OptionAccount,
     peak: i64,
     max_drawdown: i64,
@@ -113,10 +117,11 @@ pub struct OptionRound {
 }
 
 impl OptionRound {
-    pub fn new(id: u32) -> Result<Self, Error> {
-        let initial = Frame::at(0)?;
+    pub fn new(id: u32, scenario: Scenario) -> Result<Self, Error> {
+        let initial = Frame::at(0, scenario)?;
         Ok(Self {
             id,
+            scenario,
             account: open_account(CASH, initial)?,
             peak: CASH,
             max_drawdown: 0,
@@ -147,7 +152,7 @@ impl OptionRound {
             Action::Wait => {}
         }
         next.observe()?;
-        let frame = Frame::at(step + 1)?;
+        let frame = Frame::at(step + 1, next.scenario)?;
         next.history.push(frame);
         next.advance(frame)?;
         next.observe()?;
@@ -175,6 +180,7 @@ impl OptionRound {
         Ok(View {
             id: self.id,
             record_key: record_key(self.id),
+            scenario: self.scenario,
             turn: self.step(),
             turns: TURNS,
             strike: STRIKE,
@@ -369,29 +375,4 @@ fn open_account(cash: i64, initial: Frame) -> Result<OptionAccount, Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cash_for_only_one_leg_cannot_open_a_straddle() {
-        let mut round = OptionRound::new(1).unwrap();
-        let frame = round.current();
-        let cash = PositionKind::Call.entry_cost(frame).unwrap();
-        round.account = open_account(cash, frame).unwrap();
-        let account = round.account.clone();
-
-        assert_eq!(
-            round.play(Turn {
-                turn: 0,
-                action: Action::BuyStraddle,
-            }),
-            Err(Error::InsufficientCash)
-        );
-        assert_eq!(round.account, account);
-        assert!(round.position().unwrap().is_none());
-        assert!(round.straddle_cost.is_none());
-        assert!(round.trades.is_empty());
-        assert_eq!(round.fees, 0);
-        assert_eq!(round.step(), 0);
-    }
-}
+mod tests;

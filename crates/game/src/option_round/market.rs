@@ -1,6 +1,6 @@
 use super::{Contract, Error};
 use condor_options::{Inputs, OptionSpec, PricingModel};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub const STRIKE: i64 = 100;
 const PRICE_SCALE: i64 = 100;
@@ -17,6 +17,14 @@ const TAPE: &[(i64, u32, u32)] = &[
 ];
 
 pub const TURNS: usize = TAPE.len() - 1;
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Scenario {
+    #[default]
+    Volatility,
+    Flat,
+}
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,8 +107,12 @@ impl Frame {
         })
     }
 
-    pub fn at(step: usize) -> Result<Self, Error> {
+    pub fn at(step: usize, scenario: Scenario) -> Result<Self, Error> {
         let &(future, days, volatility_percent) = TAPE.get(step).ok_or(Error::Finished)?;
+        let future = match scenario {
+            Scenario::Volatility => future,
+            Scenario::Flat => STRIKE,
+        };
         let model = PricingModel::Black76 {
             futures_price: future as f64,
         };
@@ -205,6 +217,24 @@ fn minor_units(premium: f64) -> Result<i64, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flat_market_shares_time_and_volatility_but_settles_at_the_strike() {
+        for step in 0..=TURNS {
+            let flat = Frame::at(step, Scenario::Flat).unwrap();
+            let original = Frame::at(step, Scenario::Volatility).unwrap();
+            assert_eq!(flat.future, STRIKE);
+            assert_eq!(flat.days, original.days);
+            assert_eq!(flat.volatility_percent, original.volatility_percent);
+        }
+
+        let start = Frame::at(0, Scenario::Flat).unwrap();
+        let shock = Frame::at(1, Scenario::Flat).unwrap();
+        assert!(shock.call.mark > start.call.mark && shock.put.mark > start.put.mark);
+
+        let expiry = Frame::at(TURNS, Scenario::Flat).unwrap();
+        assert_eq!((expiry.call.mark, expiry.put.mark), (0, 0));
+    }
 
     #[test]
     fn expired_put_has_exact_cash_payoff_and_no_greeks() {

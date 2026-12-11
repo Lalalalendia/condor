@@ -55,3 +55,5 @@ M17 adds an option round at `/options`. Buy a Call or Put, observe the impact of
 M18A consolidates the existing option game on `OptionAccount`, adds short Call/Put positions and seller collateral, exposes all five Greeks, and reconciles each observed premium change by price, time and volatility. See `docs/option-game.md`.
 
 The long straddle buys a Call and a Put with the same strike in a single action. The ticket gives the total entry cost and both expiry break-even prices.
+
+Play the same option position in both scenarios. They share the starting quotes and volatility path. In the flat case the futures price stays at the strike through expiry.

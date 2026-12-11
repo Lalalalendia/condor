@@ -3,6 +3,11 @@
 const optionSession = "condor-option-round";
 const baseUrl = "/api/options/round";
 const actions = [...document.querySelectorAll("[data-option-action]")];
+const scenarioPicker = element("option-scenario");
+const scenarioDescription = {
+  volatility: "Открой позицию или пропусти ход и посмотри, как меняется премия до экспирации.",
+  flat: "Цена фьючерса остаётся у страйка. Проследи, как волатильность и приближение экспирации меняют премии Call и Put.",
+};
 const greekFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 });
 const contractName = { call: "Call", put: "Put", straddle: "Стрэддл" };
 let optionState = null;
@@ -11,6 +16,7 @@ let pending = false;
 function controls() {
   const active = !pending && !!optionState && !optionState.finished;
   element("new-option-round").disabled = pending;
+  scenarioPicker.disabled = pending;
   for (const button of actions) {
     const action = button.dataset.optionAction;
     let enabled = active;
@@ -51,10 +57,14 @@ async function perform(task) {
 function show(round) {
   optionState = round;
   saveRound(optionSession, round);
+  scenarioPicker.value = round.scenario;
+  const scenarioTitle = scenarioPicker.selectedOptions[0].textContent;
+  set("mission-title", scenarioTitle);
+  set("mission-description", scenarioDescription[round.scenario]);
   if (round.finished) {
     roundHistory.save({
       recordKey: round.recordKey,
-      market: "Опционы · Волатильность и премия",
+      market: `Опционы · ${scenarioTitle}`,
       pnl: round.pnl,
       drawdown: round.maxDrawdown,
     });
@@ -223,7 +233,7 @@ function renderOutcome(round) {
 }
 
 async function start() {
-  show(await api(baseUrl, {}));
+  show(await api(baseUrl, { scenario: scenarioPicker.value }));
 }
 
 async function play(action) {
@@ -236,7 +246,10 @@ async function play(action) {
   }
 }
 
-element("new-option-round").addEventListener("click", () => perform(start));
+element("start-option-round").addEventListener("submit", (event) => {
+  event.preventDefault();
+  perform(start);
+});
 for (const button of actions) {
   button.addEventListener("click", () => perform(() => play(button.dataset.optionAction)));
 }
