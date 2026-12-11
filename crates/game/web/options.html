@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#141611">
+  <title>CONDOR · Опционный раунд</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/game.css">
+  <script src="/local-game.js" defer></script>
+  <script src="/round-history.js" defer></script>
+  <script src="/options.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>CONDOR</span>
+      </div>
+      <span class="masthead-divider" aria-hidden="true"></span>
+      <span class="masthead-title">Опционный раунд</span>
+      <nav class="mode-nav" aria-label="Рынки">
+        <a href="/">Фьючерсы</a>
+        <a href="/options" aria-current="page">Опционы</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="mission" aria-labelledby="mission-title">
+      <div class="mission-heading">
+        <p class="eyebrow">Опционы на фьючерс</p>
+        <h1 id="mission-title">Волатильность и премия</h1>
+        <p id="mission-description">Открой позицию или пропусти ход и посмотри, как меняется премия до экспирации.</p>
+      </div>
+      <button type="button" class="button button-outline" id="new-option-round" disabled>Новый раунд</button>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <div class="play-layout">
+      <section class="panel option-board" aria-labelledby="option-market-title">
+        <div class="market-heading">
+          <div>
+            <h2 class="eyebrow" id="option-market-title">Фьючерс CDR</h2>
+            <div class="market-price"><strong id="future">—</strong></div>
+          </div>
+          <dl class="quotes">
+            <div><dt>Волатильность</dt><dd id="volatility">—</dd></div>
+            <div><dt>До экспирации</dt><dd id="expiry">—</dd></div>
+          </dl>
+        </div>
+        <div class="option-quotes" id="option-quotes"></div>
+        <div class="market-footer">
+          <span class="change">Оценка по Black‑76</span>
+          <div class="timeline">
+            <progress id="timeline" value="0" max="1" aria-label="Ход раунда"></progress>
+            <strong id="turn-label" aria-live="polite">Шаг —</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel trade" aria-labelledby="trade-title">
+        <div class="trade-heading">
+          <h2 id="trade-title">Позиция</h2>
+          <strong id="position">—</strong>
+        </div>
+        <dl class="trade-details">
+          <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
+          <div><dt>Комиссия за сделку</dt><dd id="fee">—</dd></div>
+        </dl>
+        <div class="trade-actions option-actions">
+          <button class="button button-buy" type="button" data-option-action="buyCall" disabled>Купить Call</button>
+          <button class="button button-buy" type="button" data-option-action="buyPut" disabled>Купить Put</button>
+          <button class="button button-outline" type="button" data-option-action="close" disabled>Закрыть позицию</button>
+          <button class="button button-step" type="button" data-option-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="trade-note">Премия списывается при покупке. Можно держать один контракт. На экспирации открытая позиция рассчитывается деньгами.</p>
+      </section>
+    </div>
+
+    <section id="option-outcome" class="panel outcome" aria-labelledby="outcome-title" aria-live="polite" hidden>
+      <div class="outcome-heading">
+        <div>
+          <h2 id="outcome-title">Экспирация</h2>
+          <p id="outcome-detail"></p>
+        </div>
+      </div>
+    </section>
+
+    <dl class="scoreboard" aria-label="Результаты раунда">
+      <div><dt>Капитал</dt><dd id="equity">—</dd><span>Деньги и стоимость опциона</span></div>
+      <div><dt>Результат</dt><dd id="pnl">—</dd></div>
+      <div><dt>Максимальная просадка</dt><dd id="drawdown">—</dd></div>
+      <div><dt>Комиссии</dt><dd id="fees">—</dd></div>
+    </dl>
+
+    <section class="panel executions option-tape" aria-labelledby="tape-title">
+      <div class="section-heading"><h2 id="tape-title">История премий</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Фьючерс</th><th scope="col">Волатильность</th><th scope="col">Дней</th><th scope="col">Call</th><th scope="col">Put</th></tr></thead>
+          <tbody id="option-history"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel executions" aria-labelledby="trades-title">
+      <div class="section-heading"><h2 id="trades-title">Операции с опционами</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Шаг</th><th scope="col">Опцион</th><th scope="col">Операция</th><th scope="col">Сумма</th><th scope="col">Комиссия</th></tr></thead>
+          <tbody id="option-trades"><tr><td class="empty" colspan="5">Пока нет операций.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details class="rules">
+      <summary>Как читать греки</summary>
+      <p>Дельта оценивает изменение премии при движении фьючерса на 1 ₽. Вега показывает эффект роста волатильности на 1 процентный пункт. Тета оценивает изменение премии за день при прочих равных.</p>
+    </details>
+  </main>
+</body>
+</html>

@@ -8,6 +8,7 @@
   <title>CONDOR · Торговый раунд</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/game.css">
+  <script src="/local-game.js" defer></script>
   <script src="/round-history.js" defer></script>
   <script src="/game.js" defer></script>
 </head>
@@ -20,7 +21,10 @@
       </div>
       <span class="masthead-divider" aria-hidden="true"></span>
       <span class="masthead-title">Торговый раунд</span>
-      <span class="mode"><span aria-hidden="true"></span>Виртуальный рынок</span>
+      <nav class="mode-nav" aria-label="Рынки">
+        <a href="/" aria-current="page">Фьючерсы</a>
+        <a href="/options">Опционы</a>
+      </nav>
     </div>
   </header>
 

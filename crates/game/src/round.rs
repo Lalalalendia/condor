@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 mod benchmark;
 mod comparison;
-mod identity;
+pub(crate) mod identity;
 
 use benchmark::Benchmark;
 use comparison::{Comparison, PreviousAttempt};

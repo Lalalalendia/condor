@@ -13,10 +13,14 @@ pub(super) struct Identity {
     daily_day: Option<u32>,
 }
 
+pub(crate) fn record_key(id: u32) -> String {
+    format!("{:016x}-{}", *SERVER_NAMESPACE, id)
+}
+
 impl Round {
     pub(super) fn identity(&self) -> Identity {
         Identity {
-            record_key: format!("{:016x}-{}", *SERVER_NAMESPACE, self.id),
+            record_key: record_key(self.id),
             daily_day: self.mission.is_daily().then_some(self.seed),
         }
     }

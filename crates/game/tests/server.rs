@@ -425,3 +425,78 @@ fn same_seed_keeps_benchmarks_independent_of_player_actions() {
     assert_eq!(b[0]["maxDrawdown"], b[3]["maxDrawdown"]);
     assert_eq!(b[0]["costs"], b[3]["costs"]);
 }
+
+fn option_turn(game: &LocalGame, round: &Value, action: &str, status: u16) -> Value {
+    let path = format!("/api/options/round/{}/turn", round["id"]);
+    let command = json!({"turn": round["turn"], "action": action});
+    game.json("POST", &path, Some(&command), status)
+}
+
+fn finish_option(game: &LocalGame, mut round: Value) -> Value {
+    while !round["finished"].as_bool().unwrap() {
+        round = option_turn(game, &round, "wait", 200);
+    }
+    round
+}
+
+#[test]
+fn option_buy_debits_cash_and_expiry_pays_intrinsic_without_a_fee() {
+    let game = LocalGame::start();
+    let (status, page) = game.request("GET", "/options", None);
+    assert_eq!(status, 200);
+    assert!(page.contains("Волатильность и премия"));
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    assert_eq!(first["history"].as_array().unwrap().len(), 1);
+    let initial_cash = first["cash"].as_i64().unwrap();
+    let premium = first["market"]["call"]["ask"].as_i64().unwrap();
+    let fee = first["feePerTrade"].as_i64().unwrap();
+
+    assert_eq!(option_turn(&game, &first, "close", 422)["code"], "noPosition");
+    let opened = option_turn(&game, &first, "buyCall", 200);
+    assert_eq!(opened["cash"], initial_cash - premium - fee);
+    assert_eq!(opened["position"], "call");
+    assert_eq!(opened["market"]["future"], first["market"]["future"]);
+    assert!(opened["market"]["call"]["mark"].as_i64() > first["market"]["call"]["mark"].as_i64());
+    assert_eq!(option_turn(&game, &first, "buyCall", 409)["code"], "staleTurn");
+    assert_eq!(option_turn(&game, &opened, "buyPut", 422)["code"], "positionOpen");
+    let path = format!("/api/options/round/{}", opened["id"]);
+    assert_eq!(game.json("GET", &path, None, 200), opened);
+
+    let result = finish_option(&game, opened);
+    assert_eq!(result["cash"], initial_cash - premium - fee + 700);
+    assert_eq!(result["equity"], result["cash"]);
+    assert_eq!(result["fees"], fee);
+    assert!(result["position"].is_null());
+    assert!(result["market"]["call"]["greeks"].is_null());
+    assert_eq!(result["market"]["call"]["timeValue"], 0);
+    assert_eq!(result["trades"][1], json!({
+        "step": 5, "contract": "call", "kind": "expired", "price": 700, "fee": 0
+    }));
+    assert_eq!(option_turn(&game, &result, "wait", 409)["code"], "finished");
+}
+
+#[test]
+fn a_put_can_be_sold_at_bid_or_expire_worthless() {
+    let game = LocalGame::start();
+    let empty = json!({});
+    let first = game.json("POST", "/api/options/round", Some(&empty), 201);
+    let opened = option_turn(&game, &first, "buyPut", 200);
+    let bid = opened["market"]["put"]["bid"].as_i64().unwrap();
+    let fee = opened["feePerTrade"].as_i64().unwrap();
+    let cash = opened["cash"].as_i64().unwrap();
+    let closed = option_turn(&game, &opened, "close", 200);
+    assert_eq!(closed["cash"], cash + bid - fee);
+    assert_eq!(closed["trades"][1]["kind"], "sold");
+    assert_eq!(closed["trades"][1]["price"], bid);
+    assert!(closed["position"].is_null());
+    assert_eq!(finish_option(&game, closed)["trades"].as_array().unwrap().len(), 2);
+
+    let next = game.json("POST", "/api/options/round", Some(&empty), 201);
+    let opened = option_turn(&game, &next, "buyPut", 200);
+    let cash = opened["cash"].clone();
+    let expired = finish_option(&game, opened);
+    assert_eq!(expired["cash"], cash);
+    assert_eq!(expired["fees"], fee);
+    assert_eq!(expired["trades"][1]["kind"], "expired");
+    assert_eq!(expired["trades"][1]["price"], 0);
+}

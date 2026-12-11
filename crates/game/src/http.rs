@@ -1,3 +1,4 @@
+use crate::option_round::{Error as OptionError, OptionRound, Turn as OptionTurn};
 use crate::round::{Round, RoundError, Turn};
 use crate::scenario::MISSIONS;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -33,6 +34,7 @@ pub fn serve(server: &Server, address: SocketAddr) {
 #[derive(Default)]
 struct App {
     rounds: BTreeMap<u32, Round>,
+    option_rounds: BTreeMap<u32, OptionRound>,
     last_id: u32,
     seeds: RandomState,
 }
@@ -46,7 +48,7 @@ struct NewRound {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RepeatRound {}
+struct EmptyCommand {}
 
 impl App {
     fn handle(&mut self, request: &mut Request) -> Reply {
@@ -59,6 +61,18 @@ impl App {
             (Method::Get, ["", ""]) => Ok(asset(
                 "text/html; charset=utf-8",
                 include_bytes!("../web/index.html"),
+            )),
+            (Method::Get, ["", "options"]) => Ok(asset(
+                "text/html; charset=utf-8",
+                include_bytes!("../web/options.html"),
+            )),
+            (Method::Get, ["", "options.js"]) => Ok(asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/options.js"),
+            )),
+            (Method::Get, ["", "local-game.js"]) => Ok(asset(
+                "text/javascript; charset=utf-8",
+                include_bytes!("../web/local-game.js"),
             )),
             (Method::Get, ["", "game.css"]) => Ok(asset(
                 "text/css; charset=utf-8",
@@ -84,13 +98,28 @@ impl App {
             }
             (Method::Post, ["", "api", "round", id, "replay"]) => {
                 let id = parse_id(id)?;
-                let RepeatRound {} = read_json(request)?;
+                let EmptyCommand {} = read_json(request)?;
                 self.repeat(id)
             }
             (Method::Post, ["", "api", "round", id, "turn"]) => {
                 let id = parse_id(id)?;
                 let turn: Turn = read_json(request)?;
                 let round = self.round(id)?;
+                round.play(turn)?;
+                json(200, &round.view()?)
+            }
+            (Method::Post, ["", "api", "options", "round"]) => {
+                let EmptyCommand {} = read_json(request)?;
+                self.start_option()
+            }
+            (Method::Get, ["", "api", "options", "round", id]) => {
+                let round = self.option_round(parse_id(id)?)?;
+                json(200, &round.view()?)
+            }
+            (Method::Post, ["", "api", "options", "round", id, "turn"]) => {
+                let id = parse_id(id)?;
+                let turn: OptionTurn = read_json(request)?;
+                let round = self.option_round(id)?;
                 round.play(turn)?;
                 json(200, &round.view()?)
             }
@@ -134,6 +163,19 @@ impl App {
         self.rounds.insert(id, round);
         self.last_id = id;
         Ok(reply)
+    }
+
+    fn start_option(&mut self) -> Result<Reply, Failure> {
+        let id = self.last_id.checked_add(1).ok_or_else(Failure::server)?;
+        let round = OptionRound::new(id)?;
+        let reply = json(201, &round.view()?)?;
+        self.option_rounds.insert(id, round);
+        self.last_id = id;
+        Ok(reply)
+    }
+
+    fn option_round(&mut self, id: u32) -> Result<&mut OptionRound, Failure> {
+        self.option_rounds.get_mut(&id).ok_or_else(Failure::round)
     }
 
     fn round(&mut self, id: u32) -> Result<&mut Round, Failure> {
@@ -249,6 +291,20 @@ impl From<RoundError> for Failure {
                 "Движок отклонил заявку. Проверьте доступные средства.",
             ),
             RoundError::Engine => Self::server(),
+        }
+    }
+}
+
+
+impl From<OptionError> for Failure {
+    fn from(error: OptionError) -> Self {
+        match error {
+            OptionError::StaleTurn => RoundError::StaleTurn.into(),
+            OptionError::Finished => RoundError::Finished.into(),
+            OptionError::PositionOpen => Self::new(422, "positionOpen", "Сначала закройте текущую позицию."),
+            OptionError::NoPosition => Self::new(422, "noPosition", "Нет позиции для закрытия."),
+            OptionError::InsufficientCash => Self::new(422, "cash", "Недостаточно денег на премию и комиссию."),
+            OptionError::Overflow | OptionError::Pricing => Self::server(),
         }
     }
 }
