@@ -104,6 +104,10 @@ Browser history stores final summaries in one local-storage entry per completed 
 
 GitHub CI builds Linux x64 and Windows x64 beta archives with embedded web assets and startup instructions. It extracts each archive and checks the executable from the extracted directory with no Rust tools in its PATH, then uploads it with a SHA-256 checksum.
 
+## M16 Margin-stress mission
+
+The margin mission is an educational fixed path. At step 4, while the quote remains at 107, margin per contract rises from 125 to 400 rubles; at step 8 it returns to 125. The automatic policy uses 75% of total required collateral as the maintenance threshold, not an actual exchange rule. Historical price and margin updates use the same atomic terminal frame, before risk evaluation and order execution. Failed updates preserve the replay cursor and terminal. The browser shows current margin per contract, free equity, maintenance requirement, post-event risk status, cumulative forced contracts and the last trigger's pre-liquidation equity and maintenance. Future margin changes are not sent in the live API. Other missions retain their existing settings. All fills, including liquidation fills, enter normal P&L, fee and drawdown accounting. Drawdown samples are frame-level and command-level, not an intratick reconstruction. Existing mission scoring remains based on profit and drawdown. No real money or live broker connection.
+
 ## M17 Options round
 
 The options page uses a scripted futures price, annualized volatility and calendar days remaining. Black-76 values one European Call and Put at a strike of ₽100 and a continuously compounded rate of 5%. The screen shows premium, intrinsic and time value, plus delta, vega per volatility point and theta per day. Model prices are rounded to minor units once before quoting. Option buying and closing use a fixed ₽0.10 half-spread with a ₽0.30 fee. Account and settlement sums use checked integer minor-unit arithmetic.

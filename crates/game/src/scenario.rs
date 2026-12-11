@@ -1,6 +1,7 @@
-use condor_engine::{Error, Frame, History, ReplayError};
+use condor_engine::{Error, Frame, History, LiquidationMode, ReplayError, RiskPolicy};
 use condor_market::{Market, Scenario};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 pub const INSTRUMENT: u32 = 1;
 pub const POSITION_LIMIT: u32 = 4;
@@ -8,6 +9,8 @@ pub const SPREAD: i64 = 1;
 pub const FEE: i64 = 30;
 pub const MARGIN: i64 = 12_500;
 pub const CASH: i64 = 100_000;
+const STRESS_MARGIN: i64 = 40_000;
+const MAINTENANCE_BPS: u16 = 7_500;
 const GENERATED_TURNS: usize = 14;
 const INITIAL_PRICE: i64 = 100;
 
@@ -85,6 +88,16 @@ pub const MISSIONS: &[Mission] = &[
         drawdown: 4_000,
         series: PriceSeries::Daily,
     },
+    Mission {
+        id: "margin",
+        name: "Маржинальный стресс",
+        description: "ГО может вырасти даже без движения цены. Сохраняй резерв и учитывай риск принудительного закрытия.",
+        target: 2_500,
+        drawdown: 4_000,
+        series: PriceSeries::Fixed(&[
+            100, 103, 105, 107, 107, 98, 96, 101, 104, 108, 110, 107, 112, 115, 117,
+        ]),
+    },
 ];
 
 impl Mission {
@@ -111,6 +124,34 @@ impl Mission {
 
     pub fn is_daily(&self) -> bool {
         matches!(self.series, PriceSeries::Daily)
+    }
+
+    pub fn risk_policy(&self) -> Result<Option<RiskPolicy>, Error> {
+        if self.id == "margin" {
+            Ok(Some(RiskPolicy::new(
+                MAINTENANCE_BPS,
+                LiquidationMode::Automatic,
+            )?))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn margin_at(&self, step: usize) -> i64 {
+        if self.id == "margin" && (4..8).contains(&step) {
+            STRESS_MARGIN
+        } else {
+            MARGIN
+        }
+    }
+
+    pub fn margin_changes(&self, step: usize) -> BTreeMap<u32, i64> {
+        let amount = self.margin_at(step);
+        if amount == self.margin_at(step.saturating_sub(1)) {
+            BTreeMap::new()
+        } else {
+            BTreeMap::from([(INSTRUMENT, amount)])
+        }
     }
 
     pub fn history(&self, seed: u32) -> Result<History, ReplayError> {

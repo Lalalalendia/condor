@@ -182,6 +182,27 @@ async function smoke() {
     await turnText(0).waitFor();
     assert.equal(await page.locator("#history-count").textContent(), "6");
 
+    await page.locator("#scenario").selectOption("margin");
+    await page.getByRole("button", { name: "Новый раунд" }).click();
+    await page.getByRole("heading", { name: "Маржинальный стресс" }).waitFor();
+    await turnText(0).waitFor();
+    assert(await page.locator("#risk-panel").isVisible());
+    assert.match(await page.locator("#risk-margin").textContent(), /125,00/);
+    await page.locator("#quantity-options label").nth(3).click();
+    await page.getByRole("button", { name: "Купить", exact: true }).click();
+    await turnText(1).waitFor();
+    for (let turn = 2; turn <= 4; turn += 1) {
+      await page.getByRole("button", { name: "Пропустить ход" }).click();
+      await turnText(turn).waitFor();
+    }
+    assert.equal(await page.locator("#position").textContent(), "Без позиции");
+    assert.match(await page.locator("#risk-margin").textContent(), /400,00/);
+    assert.match(await page.locator("#risk-liquidation").textContent(), /контрактов: 4/);
+    await page.reload();
+    await turnText(4).waitFor();
+    assert(await page.locator("#risk-liquidation").isVisible());
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
     assert.deepEqual(errors, []);
     console.log("Chrome passed futures and options rounds, cash expiry, saved history and mobile layout.");
   } finally {

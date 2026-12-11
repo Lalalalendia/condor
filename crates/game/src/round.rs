@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 mod benchmark;
 mod comparison;
 pub(crate) mod identity;
+mod risk;
 
 use benchmark::Benchmark;
 use comparison::{Comparison, PreviousAttempt};
@@ -105,6 +106,7 @@ pub struct View<'a> {
     benchmarks: Option<[Benchmark; 4]>,
     #[serde(flatten)]
     identity: identity::Identity,
+    risk: Option<risk::RiskView>,
 }
 
 #[derive(Clone)]
@@ -129,7 +131,8 @@ impl Round {
             },
             ..SessionConfig::default()
         };
-        let session = Session::new(config.build(mission.history(seed)?)?)?;
+        let replay = config.build_with_risk(mission.history(seed)?, mission.risk_policy()?)?;
+        let session = Session::new(replay)?;
         let mut round = Self {
             id,
             mission,
@@ -151,7 +154,8 @@ impl Round {
         }
         let mut next = self.clone();
         next.place(command)?;
-        if !next.session.advance()? {
+        let margins = next.mission.margin_changes(next.turn() + 1);
+        if !next.session.advance_with_margins(&margins)? {
             return Err(RoundError::Engine);
         }
         if next.turn() + 1 == next.mission.info().turns {
@@ -218,6 +222,7 @@ impl Round {
             comparison,
             benchmarks,
             identity: self.identity(),
+            risk: self.risk_view()?,
         })
     }
 

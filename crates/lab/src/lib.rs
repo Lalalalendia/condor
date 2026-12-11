@@ -11,7 +11,9 @@ pub use lessons::learn;
 pub use replay_ui::replay;
 pub use strategy_ui::strategy;
 
-use condor_engine::{BookConfig, Error, History, InstrumentSpec, Replay, ReplayError, Terminal};
+use condor_engine::{
+    BookConfig, Error, History, InstrumentSpec, Replay, ReplayError, RiskPolicy, Terminal,
+};
 use condor_ledger::Contract;
 use condor_market::Scenario;
 
@@ -47,6 +49,14 @@ impl Default for SessionConfig {
 
 impl SessionConfig {
     pub fn build(self, history: History) -> Result<Replay, ReplayError> {
+        self.build_with_risk(history, None)
+    }
+
+    pub fn build_with_risk(
+        self,
+        history: History,
+        policy: Option<RiskPolicy>,
+    ) -> Result<Replay, ReplayError> {
         let contract = Contract::new(self.tick_value).map_err(Error::from)?;
         let mut terminal = Terminal::new(0, self.cash)?;
         for (&instrument, &initial) in &history.frames()[0].prices {
@@ -63,6 +73,9 @@ impl SessionConfig {
                 },
             };
             terminal.register(instrument, spec, self.book)?;
+        }
+        if let Some(policy) = policy {
+            terminal.configure_risk(policy)?;
         }
         Replay::new(history, terminal)
     }
