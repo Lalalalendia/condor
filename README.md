@@ -15,3 +15,5 @@ M03B adds a synthetic order book, market/limit/stop-market orders, spread and pa
 M04A adds scenario margin shocks, maintenance checks, monitor/automatic risk policies, and liquidity-limited forced reductions.
 
 M04B adds scheduled futures expiration, final cash settlement and explicit physical-delivery obligations and inventory transfers.
+
+M05A adds European call and put valuations with Black–Scholes–Merton for spot and Black-76 for futures.
