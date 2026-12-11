@@ -99,7 +99,10 @@ async function handle(task) {
 
 async function start(mission, seed = null) {
   const command = seed === null ? { mission } : { mission, seed };
-  const round = await api("/api/round", command);
+  enterRound(await api("/api/round", command));
+}
+
+function enterRound(round) {
   quantity = 1;
   element("seed").value = "";
   applyState(round);
@@ -169,7 +172,7 @@ function renderControls() {
   element("new-round").disabled = pending || missionList.length === 0;
   element("scenario").disabled = pending || missionList.length === 0;
   element("seed").disabled = pending || element("seed-field").hidden;
-  element("replay-round").disabled = pending || !Number.isInteger(state?.replaySeed);
+  element("replay-round").disabled = pending || !state?.debrief;
   element("quantity-controls").disabled = pending || ended;
   element("chart-price").disabled = !state;
   element("chart-equity").disabled = !state;
@@ -219,6 +222,7 @@ function render() {
   set("drawdown-limit", `Лимит ${money(mission.drawdown)}`);
   set("fees", money(state.fees));
   renderOutcome();
+  renderComparison();
   renderTrades();
   drawChart();
   renderControls();
@@ -229,9 +233,10 @@ function renderOutcome() {
   const outcome = element("outcome");
   outcome.hidden = !debrief;
   outcome.classList.toggle("won", state.outcome === "won");
-  const canReplay = Number.isInteger(state.replaySeed);
-  element("replay-result").hidden = !canReplay;
-  if (canReplay) set("replay-code", String(state.replaySeed));
+  const hasCode = Number.isInteger(state.replaySeed);
+  element("replay-result").hidden = !debrief;
+  element("replay-code-label").hidden = !hasCode;
+  if (hasCode) set("replay-code", String(state.replaySeed));
   if (!debrief) return;
 
   set("outcome-title", state.outcome === "won" ? "Цель выполнена" : "Цель не выполнена");
@@ -252,6 +257,38 @@ function renderOutcome() {
     set("drawdown-window", `${steps}. Капитал снизился с ${money(peakEquity)} до ${money(troughEquity)}.`);
   } else {
     set("drawdown-window", "Капитал ни разу не опустился ниже предыдущего пика.");
+  }
+}
+
+function renderComparison() {
+  const comparison = state.comparison;
+  element("comparison").hidden = !comparison;
+  if (!comparison) return;
+
+  const table = element("comparison-metrics");
+  table.replaceChildren();
+  const metrics = [
+    ["Результат", "pnl"],
+    ["Просадка", "maxDrawdown"],
+    ["Издержки", "costs"],
+  ];
+  for (const [label, key] of metrics) {
+    const row = table.insertRow();
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = label;
+    row.append(heading);
+    const previous = comparison.previous.metrics[key];
+    const current = comparison.current[key];
+    const delta = current - previous;
+    const profitMetric = key === "pnl";
+    row.insertCell().textContent = money(previous, profitMetric);
+    row.insertCell().textContent = money(current, profitMetric);
+    const difference = row.insertCell();
+    difference.textContent = money(delta, true);
+    const improvement = profitMetric ? delta : -delta;
+    difference.classList.toggle("positive", improvement > 0);
+    difference.classList.toggle("negative", improvement < 0);
   }
 }
 
@@ -296,7 +333,10 @@ function drawChart() {
   const equityChart = chartMetric === "equity";
   const values = state.samples.map((sample) => equityChart ? sample.equity / 100 : sample.price);
   const decline = equityChart ? state.debrief?.worstDrawdown : null;
-  const extremes = decline ? [...values, decline.peakEquity / 100, decline.troughEquity / 100] : values;
+  const previous = equityChart ? state.comparison?.previous.equity.map((value) => value / 100) : null;
+  element("comparison-legend").hidden = !previous;
+  const extremes = previous ? [...values, ...previous] : [...values];
+  if (decline) extremes.push(decline.peakEquity / 100, decline.troughEquity / 100);
   const min = Math.min(...extremes);
   const max = Math.max(...extremes);
   const stride = Math.max(2, Math.ceil((max - min + 4) / 5));
@@ -315,9 +355,28 @@ function drawChart() {
   }
   drawGrid(ctx, { left, right, top, bottom, low, high, stride, x, y });
   drawSeries(ctx, values, x, y, bottom);
+  if (previous) drawPrevious(ctx, previous, x, y);
   if (decline) drawDecline(ctx, decline, x, y);
   const title = equityChart ? "Капитал, рубли" : "Котировка фьючерса";
-  canvas.setAttribute("aria-label", `${title}, шаг ${state.turn}. Минимум ${mark(min)}, максимум ${mark(max)}.`);
+  const comparisonLabel = previous ? " Две попытки." : "";
+  canvas.setAttribute("aria-label", `${title}, шаг ${state.turn}. Минимум ${mark(min)}, максимум ${mark(max)}.${comparisonLabel}`);
+}
+
+function traceSeries(ctx, values, x, y) {
+  ctx.beginPath();
+  values.forEach((value, turn) => {
+    if (turn === 0) ctx.moveTo(x(turn), y(value));
+    else ctx.lineTo(x(turn), y(value));
+  });
+}
+
+function drawPrevious(ctx, values, x, y) {
+  ctx.strokeStyle = "#a9b39d";
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 4]);
+  traceSeries(ctx, values, x, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 function drawDecline(ctx, decline, x, y) {
@@ -370,24 +429,17 @@ function drawGrid(ctx, grid) {
 function drawSeries(ctx, prices, x, y, bottom) {
   const last = prices.length - 1;
   const top = y(Math.max(...prices));
-  const trace = () => {
-    ctx.beginPath();
-    prices.forEach((price, turn) => {
-      if (turn === 0) ctx.moveTo(x(turn), y(price));
-      else ctx.lineTo(x(turn), y(price));
-    });
-  };
   if (last > 0) {
     const gradient = ctx.createLinearGradient(0, top, 0, bottom);
     gradient.addColorStop(0, "rgba(211, 242, 140, .23)");
     gradient.addColorStop(1, "rgba(211, 242, 140, .01)");
-    trace();
+    traceSeries(ctx, prices, x, y);
     ctx.lineTo(x(last), bottom);
     ctx.lineTo(x(0), bottom);
     ctx.closePath();
     ctx.fillStyle = gradient;
     ctx.fill();
-    trace();
+    traceSeries(ctx, prices, x, y);
     ctx.lineWidth = 2.4;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#d3f28c";
@@ -408,8 +460,8 @@ element("start-round").addEventListener("submit", (event) => {
 });
 element("scenario").addEventListener("change", updateSeedField);
 element("replay-round").addEventListener("click", () => {
-  if (Number.isInteger(state?.replaySeed)) {
-    handle(() => start(state.mission.id, state.replaySeed));
+  if (state?.debrief) {
+    handle(async () => enterRound(await api(`/api/round/${state.id}/replay`, {})));
   }
 });
 for (const button of buttons) {
@@ -424,11 +476,14 @@ function showChart(metric) {
 
 element("chart-price").addEventListener("click", () => showChart("price"));
 element("chart-equity").addEventListener("click", () => showChart("equity"));
-element("review-chart").addEventListener("click", () => {
+function focusEquityChart() {
   showChart("equity");
   element("market-title").scrollIntoView({ block: "start" });
   element("chart-equity").focus({ preventScroll: true });
-});
+}
+
+element("review-chart").addEventListener("click", focusEquityChart);
+element("comparison-chart").addEventListener("click", focusEquityChart);
 
 new ResizeObserver(drawChart).observe(element("chart"));
 

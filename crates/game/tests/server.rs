@@ -226,3 +226,56 @@ fn seeded_round_can_be_repeated_without_exposing_its_code_during_play() {
         "body"
     );
 }
+
+fn wait_to_end(game: &LocalGame, mut round: Value) -> Value {
+    let path = format!("/api/round/{}/turn", round["id"]);
+    let start = round["turn"].as_u64().unwrap();
+    let end = round["mission"]["turns"].as_u64().unwrap();
+    for turn in start..end {
+        assert!(round["comparison"].is_null());
+        round = game.json(
+            "POST",
+            &path,
+            Some(&json!({"turn": turn, "action": "wait"})),
+            200,
+        );
+    }
+    round
+}
+
+#[test]
+fn same_market_review_compares_finished_independent_attempts() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/round", Some(&json!({"mission": "reversal"})), 201);
+    let path = format!("/api/round/{}", first["id"]);
+    let replay = format!("{path}/replay");
+    let empty = json!({});
+    assert_eq!(
+        game.json("POST", &replay, Some(&empty), 409)["code"],
+        "replayUnavailable"
+    );
+    let command = json!({"turn": 0, "action": "buy", "quantity": 2});
+    let previous = wait_to_end(&game, game.json("POST", &format!("{path}/turn"), Some(&command), 200));
+    let restart = game.json("POST", &replay, Some(&empty), 201);
+    assert_eq!(restart["id"].as_u64(), Some(first["id"].as_u64().unwrap() + 1));
+    assert_eq!(restart["turn"], 0);
+    assert_eq!(restart["equity"], first["equity"]);
+    assert_eq!(restart["trades"], json!([]));
+    let current = wait_to_end(&game, restart);
+    let comparison = &current["comparison"];
+    assert_eq!(
+        comparison["previous"]["metrics"],
+        json!({"pnl": 1680, "maxDrawdown": 2600, "costs": 520})
+    );
+    assert_eq!(comparison["current"], json!({"pnl": 0, "maxDrawdown": 0, "costs": 0}));
+    let prior_samples = previous["samples"].as_array().unwrap();
+    assert_eq!(
+        comparison["previous"]["equity"],
+        Value::Array(prior_samples.iter().map(|sample| sample["equity"].clone()).collect())
+    );
+    for (old, new) in prior_samples.iter().zip(current["samples"].as_array().unwrap()) {
+        assert_eq!(old["price"], new["price"]);
+    }
+    assert_eq!(game.json("GET", &path, None, 200), previous);
+    assert_eq!(game.json("GET", &format!("/api/round/{}", current["id"]), None, 200), current);
+}

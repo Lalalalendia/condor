@@ -56,6 +56,10 @@ impl Debrief {
         })
     }
 
+    pub fn costs(&self) -> Result<i128, RoundError> {
+        self.spread_cost.checked_add(self.fees).ok_or(RoundError::Engine)
+    }
+
     pub fn won(&self) -> bool {
         self.profit_reached && self.drawdown_within_limit
     }

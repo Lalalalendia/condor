@@ -7,10 +7,15 @@ use condor_lab::{Session, SessionConfig};
 use condor_ledger::Side;
 use serde::{Deserialize, Serialize};
 
+mod comparison;
+
+use comparison::{Comparison, PreviousAttempt};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoundError {
     StaleTurn,
     Finished,
+    ReplayUnavailable,
     InvalidQuantity,
     PositionLimit,
     Rejected,
@@ -93,6 +98,7 @@ pub struct View<'a> {
     trades: Vec<Trade>,
     debrief: Option<Debrief>,
     replay_seed: Option<u32>,
+    comparison: Option<Comparison<'a>>,
 }
 
 #[derive(Clone)]
@@ -102,6 +108,7 @@ pub struct Round {
     seed: u32,
     session: Session,
     samples: Vec<Sample>,
+    previous_attempt: Option<PreviousAttempt>,
 }
 
 impl Round {
@@ -123,6 +130,7 @@ impl Round {
             seed,
             session,
             samples: Vec::new(),
+            previous_attempt: None,
         };
         round.sample()?;
         Ok(round)
@@ -158,6 +166,7 @@ impl Round {
             .finished()
             .then(|| Debrief::build(&self.session, stats, self.mission))
             .transpose()?;
+        let comparison = self.comparison(stats, debrief.as_ref())?;
         let outcome = match &debrief {
             None => Outcome::InPlay,
             Some(debrief) if debrief.won() => Outcome::Won,
@@ -199,6 +208,7 @@ impl Round {
             trades,
             debrief,
             replay_seed: (self.finished() && self.mission.supports_replay()).then_some(self.seed),
+            comparison,
         })
     }
 

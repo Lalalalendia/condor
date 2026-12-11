@@ -77,13 +77,29 @@ async function smoke() {
     await page.getByRole("button", { name: "Повторить рынок" }).click();
     await turnText(0).waitFor();
     assert(await page.locator("#replay-result").isHidden());
-    await page.getByRole("button", { name: "Пропустить ход" }).click();
+    assert(await page.locator("#comparison").isHidden());
+    await page.locator("#quantity-options label").nth(1).click();
+    await page.getByRole("button", { name: "Купить", exact: true }).click();
     await turnText(1).waitFor();
     assert.equal(await page.locator("#price").textContent(), firstPrice);
+    assert(await page.locator("#comparison").isHidden());
+    await waitRound(2);
+
+    const costRow = page.getByRole("row", { name: /Издержки/ });
+    assert.match(await costRow.textContent(), /5,20/);
+    const costDelta = costRow.getByRole("cell").last();
+    assert.match(await costDelta.textContent(), /\+5,20/);
+    assert.equal(await costDelta.getAttribute("class"), "negative");
+    await page.getByRole("button", { name: "Сравнить на графике" }).click();
+    assert(await page.locator("#comparison-legend").isVisible());
+    assert.match(await page.locator("#chart").getAttribute("aria-label"), /Две попытки/);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.reload();
+    await turnText(14).waitFor();
+    assert(await page.locator("#comparison").isVisible());
 
     assert.deepEqual(errors, []);
-    console.log("Chrome passed the debrief, mobile layout, reload and repeatable market rounds.");
+    console.log("Chrome passed replay comparison, mobile layout and reload.");
   } finally {
     await browser?.close();
     server.kill();
