@@ -146,7 +146,10 @@ fn restoring_full_margin_stops_pending_liquidation() {
     assert!(!t.is_liquidating());
     t.advance(&BTreeMap::new()).unwrap();
     assert_eq!(t.simulator().net_quantity(1), Ok(1));
-    assert_eq!(t.risk_report().unwrap().unwrap().status, RiskStatus::Healthy);
+    assert_eq!(
+        t.risk_report().unwrap().unwrap().status,
+        RiskStatus::Healthy
+    );
 }
 
 #[test]
@@ -168,7 +171,10 @@ fn gap_can_leave_negative_equity_after_liquidation() {
     let s = t.simulator().snapshot().unwrap();
     assert_eq!(s.positions, 0);
     assert_eq!(s.cash, -30_440);
-    assert_eq!(t.risk_report().unwrap().unwrap().status, RiskStatus::Insolvent);
+    assert_eq!(
+        t.risk_report().unwrap().unwrap().status,
+        RiskStatus::Insolvent
+    );
     assert!(!t.is_liquidating());
 }
 

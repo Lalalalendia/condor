@@ -136,7 +136,10 @@ impl Terminal {
             .map(|order| order.id)
             .collect();
         for id in working {
-            if next.order(id).is_some_and(|o| o.status == OrderStatus::Working) {
+            if next
+                .order(id)
+                .is_some_and(|o| o.status == OrderStatus::Working)
+            {
                 next.process(id)?;
                 next.reconcile_risk()?;
             }

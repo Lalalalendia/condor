@@ -54,8 +54,7 @@ pub struct RiskReport {
 impl RiskReport {
     pub(crate) fn assess(snapshot: Snapshot, policy: RiskPolicy) -> Result<Self> {
         let scaled = i128::from(snapshot.collateral) * i128::from(policy.maintenance_bps);
-        let maintenance = i64::try_from((scaled + 9_999) / 10_000)
-            .map_err(|_| Error::Overflow)?;
+        let maintenance = i64::try_from((scaled + 9_999) / 10_000).map_err(|_| Error::Overflow)?;
         let status = if snapshot.equity < 0 {
             RiskStatus::Insolvent
         } else if snapshot.equity < maintenance {

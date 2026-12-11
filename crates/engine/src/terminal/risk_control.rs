@@ -45,8 +45,7 @@ impl Terminal {
         }
         if !self.liquidating && report.needs_liquidation() {
             self.liquidating = true;
-            self.risk_events
-                .push(RiskEvent::LiquidationStarted(report));
+            self.risk_events.push(RiskEvent::LiquidationStarted(report));
             self.cancel_working()?;
         }
         if self.liquidating {
@@ -90,9 +89,7 @@ impl Terminal {
             let Some(quote) = self.book(id)?.quote(side, None, quantity) else {
                 break;
             };
-            let receipt = self
-                .sim
-                .execute_at(id, side, quote.quantity, quote.price)?;
+            let receipt = self.sim.execute_at(id, side, quote.quantity, quote.price)?;
             self.books
                 .get_mut(&id)
                 .ok_or(Error::UnknownInstrument)?
