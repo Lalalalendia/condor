@@ -307,6 +307,10 @@ impl From<OptionError> for Failure {
             OptionError::InsufficientCash => {
                 Self::new(422, "cash", "Недостаточно денег на премию и комиссию.")
             }
+            OptionError::NoBid => Self::new(422, "noBid", "Нет положительной цены покупки."),
+            OptionError::InsufficientCollateral => {
+                Self::new(422, "collateral", "Недостаточно денег или обеспечения.")
+            }
             OptionError::Overflow | OptionError::Pricing => Self::server(),
         }
     }

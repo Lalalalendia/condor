@@ -69,14 +69,20 @@
         <dl class="trade-details">
           <div><dt>Денежный остаток</dt><dd id="cash">—</dd></div>
           <div><dt>Комиссия за сделку</dt><dd id="fee">—</dd></div>
+          <div><dt>Стоимость позиции со знаком</dt><dd id="option-value">—</dd></div>
+          <div><dt>ГО продавца</dt><dd id="option-collateral">—</dd></div>
+          <div><dt>Свободные деньги после ГО</dt><dd id="option-free-cash">—</dd></div>
+          <div><dt>Свободный капитал</dt><dd id="option-free-equity">—</dd></div>
         </dl>
         <div class="trade-actions option-actions">
           <button class="button button-buy" type="button" data-option-action="buyCall" disabled>Купить Call</button>
           <button class="button button-buy" type="button" data-option-action="buyPut" disabled>Купить Put</button>
+          <button class="button button-sell" type="button" data-option-action="sellCall" disabled>Продать Call</button>
+          <button class="button button-sell" type="button" data-option-action="sellPut" disabled>Продать Put</button>
           <button class="button button-outline" type="button" data-option-action="close" disabled>Закрыть позицию</button>
           <button class="button button-step" type="button" data-option-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
         </div>
-        <p class="trade-note">Премия списывается при покупке. Можно держать один контракт. На экспирации открытая позиция рассчитывается деньгами.</p>
+        <p class="trade-note">Можно держать один контракт в лонге или шорте. ГО продавца — <span id="option-short-margin">—</span> по условиям сценария. Премия продавца не равна прибыли. Автоматической ликвидации в опционном режиме пока нет. На экспирации производится денежный расчёт.</p>
       </section>
     </div>
 
@@ -95,6 +101,17 @@
       <div><dt>Максимальная просадка</dt><dd id="drawdown">—</dd></div>
       <div><dt>Комиссии</dt><dd id="fees">—</dd></div>
     </dl>
+
+    <section id="option-attribution" class="panel comparison" aria-labelledby="attribution-title" hidden>
+      <div class="section-heading"><h2 id="attribution-title">Почему изменилась премия</h2></div>
+      <p class="benchmark-note">Точная последовательная переоценка за последний ход: сначала цена фьючерса, затем срок, затем волатильность. Сумма факторов равна изменению оценки. Порядок влияет на разбиение; спред и комиссии не включены.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Опцион</th><th scope="col">Цена</th><th scope="col">Время</th><th scope="col">Волатильность</th><th scope="col">Всего</th></tr></thead>
+          <tbody id="option-attribution-rows"></tbody>
+        </table>
+      </div>
+    </section>
 
     <section class="panel executions option-tape" aria-labelledby="tape-title">
       <div class="section-heading"><h2 id="tape-title">История премий</h2></div>
@@ -118,7 +135,7 @@
 
     <details class="rules">
       <summary>Как читать греки</summary>
-      <p>Дельта оценивает изменение премии при движении фьючерса на 1 ₽. Вега показывает эффект роста волатильности на 1 процентный пункт. Тета оценивает изменение премии за день при прочих равных.</p>
+      <p>Дельта оценивает изменение премии при движении фьючерса на 1 ₽. Гамма — изменение дельты при таком движении. Вега показывает эффект роста волатильности на 1 процентный пункт. Тета оценивает изменение премии за день, ро — при росте ставки на 1 процентный пункт. Это локальные чувствительности при прочих равных, не точное предсказание результата. Для короткой позиции знаки чувствительностей противоположны.</p>
     </details>
   </main>
 </body>
