@@ -1,9 +1,10 @@
 use crate::book::Quote;
 use crate::{Book, BookConfig, Error, InstrumentSpec, Order, OrderEvent, OrderKind, OrderStatus};
-use crate::{Result, RiskEvent, RiskPolicy, Simulator};
+use crate::{ExpiryReceipt, ExpirySpec, Result, RiskEvent, RiskPolicy, Simulator};
 use condor_ledger::Side;
 use std::collections::BTreeMap;
 
+mod expiry_control;
 mod risk_control;
 
 /// Small, single-user educational execution model. No real exchange connection.
@@ -18,6 +19,9 @@ pub struct Terminal {
     risk_policy: Option<RiskPolicy>,
     risk_events: Vec<RiskEvent>,
     liquidating: bool,
+    expiries: BTreeMap<u32, ExpirySpec>,
+    settlements: BTreeMap<u32, ExpiryReceipt>,
+    inventory: BTreeMap<u32, i64>,
 }
 
 impl Terminal {
@@ -32,6 +36,9 @@ impl Terminal {
             risk_policy: None,
             risk_events: Vec::new(),
             liquidating: false,
+            expiries: BTreeMap::new(),
+            settlements: BTreeMap::new(),
+            inventory: BTreeMap::new(),
         })
     }
 
@@ -51,6 +58,9 @@ impl Terminal {
     }
 
     pub fn book(&self, id: u32) -> Result<&Book> {
+        if self.settlements.contains_key(&id) {
+            return Err(Error::ExpiredInstrument);
+        }
         self.books.get(&id).ok_or(Error::UnknownInstrument)
     }
 
@@ -69,13 +79,16 @@ impl Terminal {
         kind: OrderKind,
         quantity: u32,
     ) -> Result<Order> {
+        self.book(instrument)?;
+        if self.has_pending_delivery() {
+            return Err(Error::DeliveryPending);
+        }
         if self.liquidating {
             return Err(Error::LiquidationActive);
         }
         if quantity == 0 {
             return Err(Error::InvalidInput);
         }
-        self.book(instrument)?;
         let mut next = self.clone();
         let id = next.next_id.checked_add(1).ok_or(Error::Overflow)?;
         next.next_id = id;
@@ -121,13 +134,15 @@ impl Terminal {
     ) -> Result<()> {
         let mut next = self.clone();
         next.sim.advance(shocks)?;
+        for (&id, &margin) in margins {
+            next.sim.set_margin(id, margin)?;
+        }
+        next.settle_due()?;
         for (&id, &config) in &next.configs {
             let book = Book::new(next.sim.price(id)?, config)?;
             next.books.insert(id, book);
         }
-        for (&id, &margin) in margins {
-            next.sim.set_margin(id, margin)?;
-        }
+        next.try_deliveries()?;
         next.reconcile_risk()?;
         let working: Vec<u64> = next
             .orders
@@ -149,7 +164,12 @@ impl Terminal {
     }
 
     pub fn clear(&mut self) -> Result<i64> {
-        self.sim.clear()
+        let mut next = self.clone();
+        let amount = next.sim.clear()?;
+        next.try_deliveries()?;
+        next.reconcile_risk()?;
+        *self = next;
+        Ok(amount)
     }
 
     fn process(&mut self, id: u64) -> Result<()> {

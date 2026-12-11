@@ -8,6 +8,7 @@ pub enum Error {
     UnknownInstrument,
     AlreadyStarted,
     EmptyMarket,
+    FrozenInstrument,
     Overflow,
 }
 
@@ -27,6 +28,7 @@ struct Instrument {
     scenario: Scenario,
     price: i64,
     rng: u64,
+    frozen: bool,
 }
 
 impl Instrument {
@@ -79,6 +81,7 @@ impl Market {
                 scenario,
                 price: scenario.initial,
                 rng,
+                frozen: false,
             },
         );
         Ok(())
@@ -95,18 +98,41 @@ impl Market {
             .ok_or(Error::UnknownInstrument)
     }
 
-    /// Advance all instruments together; shocks apply only to this step.
+    pub fn is_frozen(&self, id: u32) -> Result<bool> {
+        self.instruments
+            .get(&id)
+            .map(|instrument| instrument.frozen)
+            .ok_or(Error::UnknownInstrument)
+    }
+
+    pub fn freeze(&mut self, id: u32) -> Result<()> {
+        let instrument = self
+            .instruments
+            .get_mut(&id)
+            .ok_or(Error::UnknownInstrument)?;
+        if instrument.frozen {
+            return Err(Error::FrozenInstrument);
+        }
+        instrument.frozen = true;
+        Ok(())
+    }
+
+    /// Advance active instruments together; shocks apply only to this step.
     pub fn advance(&mut self, shocks: &BTreeMap<u32, i64>) -> Result<()> {
         if self.instruments.is_empty() {
             return Err(Error::EmptyMarket);
         }
-        if shocks.keys().any(|id| !self.instruments.contains_key(id)) {
-            return Err(Error::UnknownInstrument);
+        for &id in shocks.keys() {
+            if self.is_frozen(id)? {
+                return Err(Error::FrozenInstrument);
+            }
         }
         let step = self.step.checked_add(1).ok_or(Error::Overflow)?;
         let mut next = self.instruments.clone();
         for (id, instrument) in &mut next {
-            instrument.advance(shocks.get(id).copied().unwrap_or(0))?;
+            if !instrument.frozen {
+                instrument.advance(shocks.get(id).copied().unwrap_or(0))?;
+            }
         }
         self.instruments = next;
         self.step = step;
