@@ -190,6 +190,8 @@ td.empty { font-family: inherit; color: var(--muted); padding-block: 15px; }
 .option-quote dt { font-size: 11px; color: var(--muted); }
 .option-quote dd { font: 11px var(--mono); text-align: right; white-space: nowrap; }
 .option-actions { margin-top: 14px; }
+.option-actions [data-option-action="buyStraddle"] { grid-column: 1 / -1; }
+#straddle-terms dd { white-space: normal; }
 .option-tape { margin-bottom: 14px; }
 .option-tape table { min-width: 470px; }
 

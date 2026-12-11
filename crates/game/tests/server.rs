@@ -600,3 +600,88 @@ fn a_put_can_be_sold_at_bid_or_expire_worthless() {
     assert_eq!(expired["trades"][1]["kind"], "expired");
     assert_eq!(expired["trades"][1]["price"], 0);
 }
+
+#[test]
+fn straddle_cost_marks_and_expiry_reconcile_both_legs() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let cash = first["cash"].as_i64().unwrap();
+    let fee = first["feePerTrade"].as_i64().unwrap();
+    let strike = first["strike"].as_i64().unwrap() * 100;
+    let call = first["market"]["call"]["ask"].as_i64().unwrap();
+    let put = first["market"]["put"]["ask"].as_i64().unwrap();
+    let cost = call + put + 2 * fee;
+    let terms = json!({"cost":cost, "lower":strike - cost, "upper":strike + cost});
+    assert_eq!(first["straddle"], terms);
+
+    let opened = option_turn(&game, &first, "buyStraddle", 200);
+    assert_eq!(opened["position"], "straddle");
+    assert_eq!(opened["cash"], cash - cost);
+    assert_eq!(opened["straddle"], terms);
+    assert_eq!(
+        opened["trades"],
+        json!([
+            {"step":0, "contract":"call", "kind":"bought", "price":call, "fee":fee},
+            {"step":0, "contract":"put", "kind":"bought", "price":put, "fee":fee}
+        ])
+    );
+    let call_mark = opened["market"]["call"]["mark"].as_i64().unwrap();
+    let put_mark = opened["market"]["put"]["mark"].as_i64().unwrap();
+    assert_eq!(opened["equity"], cash - cost + call_mark + put_mark);
+    assert_eq!(
+        option_turn(&game, &first, "buyStraddle", 409)["code"],
+        "staleTurn"
+    );
+    assert_eq!(
+        option_turn(&game, &opened, "buyCall", 422)["code"],
+        "positionOpen"
+    );
+    let path = format!("/api/options/round/{}", opened["id"]);
+    assert_eq!(game.json("GET", &path, None, 200), opened);
+
+    let expired = finish_option(&game, opened);
+    assert_eq!(expired["position"], Value::Null);
+    assert_eq!(expired["cash"], cash - cost + 700);
+    assert_eq!(expired["equity"], expired["cash"]);
+    assert_eq!(expired["fees"], 2 * fee);
+    assert_eq!(expired["pnl"], 700 - cost);
+    let trades = expired["trades"].as_array().unwrap();
+    assert_eq!(
+        &trades[2..],
+        &[
+            json!({"step":5, "contract":"call", "kind":"expired", "price":700, "fee":0}),
+            json!({"step":5, "contract":"put", "kind":"expired", "price":0, "fee":0}),
+        ]
+    );
+    assert_eq!(option_turn(&game, &expired, "wait", 409)["code"], "finished");
+    assert_eq!(game.json("GET", &path, None, 200), expired);
+}
+
+#[test]
+fn straddle_can_close_early_at_both_bids() {
+    let game = LocalGame::start();
+    let first = game.json("POST", "/api/options/round", Some(&json!({})), 201);
+    let opened = option_turn(&game, &first, "buyStraddle", 200);
+    let cash = opened["cash"].as_i64().unwrap();
+    let fee = opened["feePerTrade"].as_i64().unwrap();
+    let call = opened["market"]["call"]["bid"].as_i64().unwrap();
+    let put = opened["market"]["put"]["bid"].as_i64().unwrap();
+
+    let closed = option_turn(&game, &opened, "close", 200);
+    assert_eq!(closed["cash"], cash + call + put - 2 * fee);
+    assert_eq!(closed["equity"], closed["cash"]);
+    assert_eq!(closed["fees"], 4 * fee);
+    assert!(closed["position"].is_null());
+    let trades = closed["trades"].as_array().unwrap();
+    assert_eq!(
+        &trades[2..],
+        &[
+            json!({"step":1, "contract":"call", "kind":"sold", "price":call, "fee":fee}),
+            json!({"step":1, "contract":"put", "kind":"sold", "price":put, "fee":fee}),
+        ]
+    );
+    assert_eq!(
+        finish_option(&game, closed.clone())["trades"],
+        closed["trades"]
+    );
+}

@@ -4,7 +4,7 @@ const optionSession = "condor-option-round";
 const baseUrl = "/api/options/round";
 const actions = [...document.querySelectorAll("[data-option-action]")];
 const greekFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 });
-const contractName = { call: "Call", put: "Put" };
+const contractName = { call: "Call", put: "Put", straddle: "Стрэддл" };
 let optionState = null;
 let pending = false;
 
@@ -17,6 +17,10 @@ function controls() {
     if (active && (action === "buyCall" || action === "buyPut")) {
       const quote = action === "buyCall" ? optionState.market.call : optionState.market.put;
       enabled = !optionState.position && optionState.cash >= quote.ask + optionState.feePerTrade;
+    }
+    if (active && action === "buyStraddle") {
+      enabled = !optionState.position && !!optionState.straddle
+        && optionState.cash >= optionState.straddle.cost;
     }
     if (active && action === "close") enabled = !!optionState.position;
     button.disabled = !enabled;
@@ -64,10 +68,22 @@ function show(round) {
   set("drawdown", money(round.maxDrawdown));
   set("fees", money(round.fees));
   renderQuotes(round);
+  renderStraddle(round);
   renderHistory(round);
   renderTrades(round);
   renderOutcome(round);
   controls();
+}
+
+function renderStraddle(round) {
+  const terms = round.straddle;
+  element("straddle-terms").hidden = !terms;
+  if (!terms) return;
+  set("straddle-cost-label", round.position === "straddle"
+    ? "Уплачено за стрэддл с комиссиями"
+    : "Вход в стрэддл с комиссиями");
+  set("straddle-cost", money(terms.cost));
+  set("straddle-break-evens", `${money(terms.lower)} / ${money(terms.upper)}`);
 }
 
 function renderQuotes(round) {
@@ -147,9 +163,13 @@ function renderOutcome(round) {
   outcome.classList.toggle("won", round.pnl >= 0);
   if (!round.finished) return;
 
-  const trade = round.trades.at(-1);
+  const expired = round.trades.filter((trade) => trade.kind === "expired");
   let result = "К экспирации открытых позиций нет.";
-  if (trade?.kind === "expired") {
+  if (expired.length === 2) {
+    const payout = expired.reduce((sum, trade) => sum + trade.price, 0);
+    result = `Выплата по стрэддлу ${money(payout)}.`;
+  } else if (expired.length === 1) {
+    const [trade] = expired;
     result = trade.price > 0
       ? `По ${contractName[trade.contract]} начислено ${money(trade.price)}.`
       : `${contractName[trade.contract]} истёк без выплаты.`;

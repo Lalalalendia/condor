@@ -73,10 +73,15 @@
         <div class="trade-actions option-actions">
           <button class="button button-buy" type="button" data-option-action="buyCall" disabled>Купить Call</button>
           <button class="button button-buy" type="button" data-option-action="buyPut" disabled>Купить Put</button>
+          <button class="button button-buy" type="button" data-option-action="buyStraddle" disabled>Купить стрэддл · Call + Put</button>
           <button class="button button-outline" type="button" data-option-action="close" disabled>Закрыть позицию</button>
           <button class="button button-step" type="button" data-option-action="wait" disabled>Пропустить ход <span aria-hidden="true">→</span></button>
         </div>
-        <p class="trade-note">Премия списывается при покупке. Можно держать один контракт. На экспирации открытая позиция рассчитывается деньгами.</p>
+        <dl id="straddle-terms" class="trade-details" hidden>
+          <div><dt id="straddle-cost-label">Вход в стрэддл с комиссиями</dt><dd id="straddle-cost">—</dd></div>
+          <div><dt>Безубыточность на экспирации</dt><dd id="straddle-break-evens">—</dd></div>
+        </dl>
+        <p class="trade-note">Стрэддл приносит прибыль на экспирации, если цена фьючерса отклонилась от страйка больше, чем стоил вход с комиссиями.</p>
       </section>
     </div>
 
@@ -90,7 +95,7 @@
     </section>
 
     <dl class="scoreboard" aria-label="Результаты раунда">
-      <div><dt>Капитал</dt><dd id="equity">—</dd><span>Деньги и стоимость опциона</span></div>
+      <div><dt>Капитал</dt><dd id="equity">—</dd><span>Деньги и стоимость позиции</span></div>
       <div><dt>Результат</dt><dd id="pnl">—</dd></div>
       <div><dt>Максимальная просадка</dt><dd id="drawdown">—</dd></div>
       <div><dt>Комиссии</dt><dd id="fees">—</dd></div>
