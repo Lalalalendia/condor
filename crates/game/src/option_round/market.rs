@@ -1,8 +1,10 @@
 use super::{Contract, Error};
-use condor_options::{Inputs, OptionKind, OptionSpec, PricingModel};
+use condor_options::{Inputs, OptionSpec, PricingModel};
 use serde::Serialize;
 
 pub const STRIKE: i64 = 100;
+const PRICE_SCALE: i64 = 100;
+pub const STRIKE_MINOR: i64 = STRIKE * PRICE_SCALE;
 const HALF_SPREAD: i64 = 10;
 const RATE: f64 = 0.05;
 const TAPE: &[(i64, u32, u32)] = &[
@@ -63,7 +65,7 @@ pub(super) struct Attribution {
 
 impl Frame {
     pub fn settlement_price(self) -> Result<i64, Error> {
-        self.future.checked_mul(100).ok_or(Error::Overflow)
+        self.future.checked_mul(PRICE_SCALE).ok_or(Error::Overflow)
     }
 
     /// Exact rounded-price bridge in the documented order: future, time, volatility.
@@ -131,14 +133,14 @@ fn quote(
     model: PricingModel,
     inputs: Inputs,
 ) -> Result<Quote, Error> {
-    let (kind, difference) = match contract {
-        Contract::Call => (OptionKind::Call, future.checked_sub(STRIKE)),
-        Contract::Put => (OptionKind::Put, STRIKE.checked_sub(future)),
+    let difference = match contract {
+        Contract::Call => future.checked_sub(STRIKE),
+        Contract::Put => STRIKE.checked_sub(future),
     };
     let intrinsic = difference
         .ok_or(Error::Overflow)?
         .max(0)
-        .checked_mul(100)
+        .checked_mul(PRICE_SCALE)
         .ok_or(Error::Overflow)?;
     if days == 0 {
         return Ok(Quote {
@@ -151,7 +153,7 @@ fn quote(
         });
     }
 
-    let spec = OptionSpec::new(kind, STRIKE as f64).map_err(|_| Error::Pricing)?;
+    let spec = OptionSpec::new(contract.kind(), STRIKE as f64).map_err(|_| Error::Pricing)?;
     let value = spec.value(model, inputs).map_err(|_| Error::Pricing)?;
     let greeks = spec.greeks(model, inputs).map_err(|_| Error::Pricing)?;
     let mark = minor_units(value.premium)?;
@@ -193,7 +195,7 @@ fn difference(after: i64, before: i64) -> Result<i64, Error> {
 }
 
 fn minor_units(premium: f64) -> Result<i64, Error> {
-    let rounded = (premium * 100.0).round();
+    let rounded = (premium * PRICE_SCALE as f64).round();
     if !(0.0..i64::MAX as f64).contains(&rounded) {
         return Err(Error::Overflow);
     }
